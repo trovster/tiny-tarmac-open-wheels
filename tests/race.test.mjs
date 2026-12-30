@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 import { modules } from './harness.mjs'
-const { server, result: [{ TRACKS }, { Track, VERGE }, { Car, CARS, CAR }, { Race, MANNERS, RIVALS, starsFor, ordinal }, Storage] } = await modules(['game/Tracks', 'game/Track', 'game/Car', 'game/Race', 'game/Storage'])
+const { server, result: [{ TRACKS }, { Track, BRIDGE }, { Car, CARS, CAR }, { Race, MANNERS, RIVALS, starsFor, ordinal }, Storage] } = await modules(['game/Tracks', 'game/Track', 'game/Car', 'game/Race', 'game/Storage'])
 after(() => server.close())
 const DT = 1 / 120, tracks = TRACKS.map(def => new Track(def)), GO = { steer: 0, throttle: 1, brake: 0, boost: 0, handbrake: 0 }
 const store = new Map()
@@ -19,15 +19,20 @@ test('tracks join up, with room for the barrier inside every corner', () => {
     assert.equal(line.curve, 0); assert.equal(t.at(-32).curve, 0, `${t.def.name}: the grid is on a corner`)
   }
 })
-test('no two parts of a track overlap', () => {
+test('only the bridge crosses the track, and it is high enough to drive under', () => {
+  assert.deepEqual(tracks.filter(t => t.crossing).map(t => t.def.id), ['over-and-under'])
+  const { crossing, ...t } = tracks[4], { over, under } = crossing
+  assert.ok(tracks[4].at(over).y - tracks[4].at(under).y > 5 && tracks[4].aloft(over) && !tracks[4].aloft(under) && !tracks[4].aloft(over + BRIDGE + 1), t.def.name)
+})
+test('no two parts of a track overlap, except at the bridge', () => {
   for (const t of tracks) for (let i = 0; i < t.points.length; i += 3) for (let j = 0; j < i; j += 3) {
-    if (Math.abs(t.gap(i * t.step, j * t.step)) < 60) continue
+    if (Math.abs(t.gap(i * t.step, j * t.step)) < 60 || t.crossing && Math.hypot(t.points[i].x - t.crossing.x, t.points[i].z - t.crossing.z) < 45 && Math.abs(t.points[i].y - t.points[j].y) > 2.5) continue
     const gap = Math.hypot(t.points[i].x - t.points[j].x, t.points[i].z - t.points[j].z)
     assert.ok(gap > 2 * t.edge + 4, `${t.def.name}: ${(i * t.step).toFixed(0)} m and ${(j * t.step).toFixed(0)} m are ${gap.toFixed(0)} m apart`)
   }
 })
 test('a place on the road is found again', () => {
-  for (const t of tracks) for (let s = 0; s < t.length; s += 13) for (const d of [-t.half, 0, t.half]) {
+  for (const t of tracks) for (let s = 0; s < t.length; s += 13) for (const d of [-t.halfAt(s), 0, t.halfAt(s)]) {
     const p = t.beside(s, d), at = t.locate(p.x, p.z, s + 4)
     assert.ok(Math.abs(t.gap(at.s, s)) < 0.4 && Math.abs(at.d - d) < 0.1, `${t.def.name} ${s} ${d}: ${at.s} ${at.d}`)
   }
@@ -47,7 +52,7 @@ test('no car gets past the barriers, whatever it does', () => {
       if (i % 40 === 0) drive = { steer: Math.round(rand() * 2 - 1), throttle: rand() > 0.1 ? 1 : 0, brake: rand() > 0.85 ? 1 : 0, boost: rand() > 0.6 ? 1 : 0, handbrake: rand() > 0.8 ? 1 : 0 }
       if (i % 900 === 0) c.charge = 1
       c.step(DT, drive)
-      assert.ok(Number.isFinite(c.x + c.z + c.v + c.yaw) && t.distance(c.x, c.z) < t.half + VERGE, `${t.def.name} ${def.name}`)
+      assert.ok(Number.isFinite(c.x + c.z + c.v + c.yaw) && Math.abs(c.d) < t.edgeAt(c.s) && t.distance(c.x, c.z) < t.edge, `${t.def.name} ${def.name}`)
       assert.ok(c.v < CAR.top * 1.3)
     }
   }
@@ -66,12 +71,56 @@ test('no rival has your colour or your number', () => {
     assert.ok(me.colour === colour && me.number === number && rest.every(r => r.colour !== colour && r.number !== number))
   }
 })
-test('kerbs fill the boost, and the pavement only slows you down', () => {
-  const t = tracks[0], b = t.bends[0], run = (s, d) => { const c = new Car(t, CARS[0]); c.reset(s, d); c.v = 25; c.step(DT, GO); return c }
-  const kerb = run((b.from + b.to) / 2, b.side * t.half), pavement = run(-40, t.half), road = run(-40, 0)
-  assert.ok(kerb.kerb === b.side && kerb.charge > 0)
-  assert.ok(pavement.paved && !pavement.charge && !pavement.kerb)
-  assert.ok(!road.paved && !road.charge)
+test('kerbs only rattle, and the grass slows you down', () => {
+  const t = tracks[0], b = t.bends[0], run = (s, d) => { const c = new Car(t, CARS[0]); c.reset(s, d); c.v = 38; for (let i = 0; i < 9; i++) c.step(DT, GO); return c }
+  const kerb = run((b.from + b.to) / 2, b.side * t.half), grass = run(-40, t.half), road = run(-40, 0)
+  assert.ok(kerb.kerb === b.side && !kerb.paved && !kerb.charge)
+  assert.ok(grass.paved && !grass.kerb && !grass.charge && grass.v < road.v)
+  assert.ok(!road.paved && !road.kerb)
+})
+test('late braking fills the battery, and early braking does not', () => {
+  // Every corner that needs the brakes, from flat out: brake `spare` metres before the last moment, down to the speed for the corner.
+  const race = new Race(tracks[1], { manners: 0, laps: 9 }), { car } = race.player
+  race.racers.length = 1; race.countdown = 0
+  const run = spare => {
+    car.reset(-20, 0); car.v = 42; car.charge = 0
+    for (let i = 0; i < 1200; i++) {
+      const need = (car.v ** 2 - car.safe ** 2) / (2 * CAR.braking), brake = car.braking && car.v > car.safe || need > 0 && car.ahead - need < spare ? 1 : 0
+      if (car.braking && !brake) break
+      race.step(DT, { ...GO, throttle: brake ? 0 : 1, brake })
+    }
+    return car.charge
+  }
+  const late = run(2), early = run(70)
+  assert.ok(late > 0.2, `late: ${late}`); assert.ok(early < 0.02, `early: ${early}`)
+})
+test('a tow pulls you along, but only from right behind', () => {
+  const run = (gap, d) => {
+    const race = new Race(tracks[0], { manners: 0 }); race.countdown = 0; race.racers.length = 2
+    const [me, them] = race.racers.map(r => r.car)
+    them.reset(-70 + gap, d); me.reset(-70, 0); me.v = them.v = 40
+    them.step = () => { them.x += Math.sin(them.way) * 40 * DT; them.z += Math.cos(them.way) * 40 * DT; them.settle() } // keeps going at 40 m/s
+    for (let i = 0; i < 90; i++) race.step(DT, GO)
+    return me
+  }
+  const behind = run(10, 0), beside = run(10, 5), far = run(50, 0)
+  assert.ok(behind.tow > 0.6 && !beside.tow && !far.tow)
+  assert.ok(behind.v > beside.v + 0.2, `${behind.v} against ${beside.v}`)
+})
+test('hills slow you down going up, and speed you up coming down', () => {
+  const t = tracks[1], run = (sign) => { const at = t.points.reduce((a, p) => !p.curve && p.slope * sign > a.slope * sign ? p : a), c = new Car(t, CARS[0]); c.reset(t.points.indexOf(at) * t.step, 0); c.v = 30; c.step(DT, GO); return [c.v, at.slope] }
+  const [up, climb] = run(1), [down, drop] = run(-1)
+  assert.ok(climb > 0.03 && drop < -0.03 && down > up)
+})
+test('cars on the bridge and under it miss each other, and cars on the same road do not', () => {
+  const t = tracks[4], { over, under } = t.crossing
+  const run = (s, d) => {
+    const race = new Race(t, { manners: 0 }); race.countdown = 0; race.racers.length = 2
+    const [a, b] = race.racers.map(r => r.car)
+    a.reset(over, 0); b.reset(s, d); race.step(DT)
+    return Math.max(a.hit, b.hit, Math.hypot(a.x - t.beside(over, 0).x, a.z - t.beside(over, 0).z))
+  }
+  assert.ok(run(under, 0) < 0.01); assert.ok(run(over, 1) > 0.1)
 })
 test('boost is faster, and runs out', () => {
   const t = tracks[2], run = charge => { const c = new Car(t, CARS[0]); c.reset(-60, 0); c.v = 30; c.charge = charge; for (let i = 0; i < 180; i++) c.step(DT, { ...GO, boost: 1 }); return c }
@@ -118,5 +167,5 @@ test('a podium opens the next track, bests are kept, and bad data starts fresh',
   saveRace(ids[0], [true, false, false], 1, 80, 25); assert.ok(unlocked(ids, 1) && !unlocked(ids, 2))
   assert.ok(saveRace(ids[0], [false, false, false], 5, 99, 24).record)
   assert.deepEqual(loadBest(ids[0]), { stars: [true, false, false], place: 1, time: 80, lap: 24 })
-  for (const bad of ['{', '{"stars":3}', '[]', '7']) { store.set('tt-kerb:track:' + ids[0], bad); assert.equal(loadBest(ids[0]), null) }
+  for (const bad of ['{', '{"stars":3}', '[]', '7']) { store.set('tt-open:track:' + ids[0], bad); assert.equal(loadBest(ids[0]), null) }
 })

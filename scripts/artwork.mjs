@@ -51,49 +51,46 @@ const page = async (html, width, height, transparent = false) => {
 await send('Runtime.enable'); await send('Page.enable')
 const face = `@font-face{font-family:Barlow;font-weight:900;font-style:italic;src:url(data:font/woff2;base64,${readFileSync(join(ROOT, 'node_modules/@fontsource/barlow/files/barlow-latin-900-italic.woff2')).toString('base64')})}`
 
-// 1. Icons: a car with two wheels on the kerb, and the flag, on the brand background, square and full-bleed (iOS and Android apply their own corner masks).
+// 1. Icons: a single-seater and the flag, on the brand background, square and full-bleed (iOS and Android apply their own corner masks).
 for (const [file, size, fill] of [['favicon-32', 32, 1], ['apple-touch-icon', 180, 0.86], ['icon-192', 192, 0.86], ['icon-512', 512, 0.86]]) {
-  await page(`<body style="margin:0;background:${BG};display:grid;place-items:center;height:100vh"><svg style="width:${fill * 100}%" viewBox="-22 6 304 228">${ICON}</svg>`, size, size)
+  await page(`<body style="margin:0;background:${BG};display:grid;place-items:center;height:100vh"><svg style="width:${fill * 100}%" viewBox="-43 -20 316 232">${ICON}</svg>`, size, size)
   await shot(`ui/${file}.png`)
 }
 // 2. Logo: the title lockup, on its own and transparent.
 await page(`<style>${face}body{margin:0}svg{display:block;width:100vw}</style>${LOGO}`, 1500, 906, true)
 await shot('ui/logo.webp', 'webp', 90)
-// 3. The game itself, posed: six cars through the last corner of Market Day, with the front one on the kerb. On its own, then as the social card with the logo over it.
+// 3. The game itself, posed: six cars through the first corner of Lone Star, at the top of the hill, with the front one still on the brakes. On its own, then as the social card with the logo over it.
 const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, hmr: false } })
 await server.listen()
 const TRACK = 1, BEND = 0
-const CARS = [[0, 0, 0, 0.22], [1, 7, 4.6, 0.1], [2, -7.5, 2.6, 0.2], [3, -2, 5.2, 0.12], [4, -9, 6.6, 0.06], [5, -15, 3.4, 0.02]]
+const CARS = [[0, 1, 2, 0.14], [1, -8.2, 3.2, 0.1], [2, -8.4, 6.6, 0.08], [3, -16.4, 2.6, 0.06], [4, -16.4, 6, 0.04], [5, -23.6, 4, 0.02]]
 const capture = async (file, format, width, height, logo, view) => {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
   await send('Page.navigate', { url: `http://localhost:${server.httpServer.address().port}/` })
   for (let t = 0; !(await run('!!window.game && !document.getElementById("splash")')); t++) { if (t > 80) throw new Error('The game did not load'); await sleep(250) }
   await run(`(async () => {
-    game.hold(); game.ui.choice.track = ${TRACK}; game.ui.choice.car = 3; game.start(); game.hold(); game.ui.root.style.display = 'none'
+    game.hold(); game.ui.choice.track = ${TRACK}; game.ui.choice.car = 0; game.start(); game.hold(); game.ui.root.style.display = 'none'
     const { race, view } = game, { track } = race, bend = track.bends[${BEND}], mid = (bend.from + bend.to) / 2
-    // Each car: metres past the middle of the corner, metres in from the inside edge, and how far its tail is out.
+    // Each car: metres past the middle of the corner, metres in from the inside edge, and how far its nose is turned in.
     for (const [i, along, inwards, tail] of ${JSON.stringify(CARS)}) {
       const { car } = race.racers[i]
-      car.reset(mid + along, bend.side * (track.half - inwards)); car.yaw -= bend.side * tail; car.v = 28; car.steer = bend.side * 0.6; car.throttle = 1; car.settle()
-      if (!i) { car.kerb = bend.side; car.slide = 0.5; car.charge = 1 }
-      for (let k = 0; k < 40; k++) game.smoke(car, 1 / 60)
+      car.reset(mid + along, bend.side * (track.halfAt(mid + along) - inwards)); car.yaw -= bend.side * tail; car.v = 28; car.steer = bend.side * 0.6; car.throttle = 1; car.settle()
     }
-    for (let k = 0; k < 8; k++) game.puffs.update(1 / 60)
     race.racers.forEach((r, i) => game.cars[i].update(r.car, 1 / 60, 1))
-    game.city.update(1.3); game.ratio = 2
+    game.world.update(1.3, 0, race.player.car.s); game.ratio = 2
     const { aside, lower, yaw, away } = ${JSON.stringify(view)}, { car } = race.player
     view.update = function () {
       const back = Math.sin(0.72) * away, wide = away * 0.728 * this.camera.aspect * aside
-      this.focus.set(car.x + Math.cos(yaw) * wide + Math.sin(yaw) * lower, 0, car.z - Math.sin(yaw) * wide + Math.cos(yaw) * lower)
+      this.focus.set(car.x + Math.cos(yaw) * wide + Math.sin(yaw) * lower, car.y, car.z - Math.sin(yaw) * wide + Math.cos(yaw) * lower)
       this.reach = away * 1.1
-      this.camera.position.set(this.focus.x - Math.sin(yaw) * back, Math.cos(0.72) * away, this.focus.z - Math.cos(yaw) * back); this.camera.lookAt(this.focus)
+      this.camera.position.set(this.focus.x - Math.sin(yaw) * back, car.y + Math.cos(0.72) * away, this.focus.z - Math.cos(yaw) * back); this.camera.lookAt(this.focus)
     }
     game.resize()
     ${logo ? `const el = document.createElement('div'); el.innerHTML = ${JSON.stringify(LOGO)}; el.style.cssText = 'position:absolute;left:3.5%;top:50%;translate:0 -50%;width:50%;filter:drop-shadow(0 8px 0 #0004)'; document.getElementById('app').append(el)` : ''}
   })()`)
   await sleep(300); await shot(file, format, 88)
 }
-await capture(join(ROOT, 'brand/artwork.webp'), 'webp', 2400, 1200, false, { aside: 0.25, lower: 1.5, yaw: 2.75, away: 33 })
-await capture('img/og-image.jpg', 'jpeg', 1200, 630, true, { aside: 0.23, lower: 1, yaw: 2.75, away: 29 })
+await capture(join(ROOT, 'brand/artwork.webp'), 'webp', 2400, 1200, false, { aside: 0.1, lower: 2, yaw: 0.1, away: 30 })
+await capture('img/og-image.jpg', 'jpeg', 1200, 630, true, { aside: 0.08, lower: 2, yaw: 0.1, away: 30.5 })
 await server.close(); ws.close()
 done()

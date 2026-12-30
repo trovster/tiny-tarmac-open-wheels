@@ -198,12 +198,14 @@ mark { background: var(--yellow); color: var(--ink); padding: 0 .4em; }
   .time { left: calc(var(--gap) + var(--l)); translate: 0; top: calc(var(--gap) + var(--t) + clamp(48px, 11vmin, 92px)); }
   .map { top: calc(var(--gap) + var(--t) + clamp(94px, 20vmin, 160px)); }
   .toast { top: calc(var(--gap) + var(--t) + clamp(190px, 42vmin, 340px)); }
-  .touch .gauge { bottom: calc(var(--gap) * 2 + var(--b) + clamp(136px, 28vmin, 240px)); }
   .garage { grid-template: 'stage' 1fr 'lineup' auto 'spec' auto 'go' auto / minmax(0, 1fr); padding-top: calc(var(--gap) + var(--t) + 48px); font-size: clamp(12px, 1.75vh, 20px); }
   .bay { height: clamp(76px, 12vh, 170px); font-size: 1em; }
   .spec { align-self: auto; }
   .results > div { grid-template-columns: 1fr; width: min(92vw, 460px); }
   .results h2 { grid-column: 1; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .touch .gauge { bottom: calc(var(--gap) * 2 + var(--b) + clamp(136px, 28vmin, 240px)); } /* above the pads: there's no room between them */
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .title { padding-inline: calc(var(--gap) + var(--l)) calc(var(--gap) + var(--r) + 56px); grid-template-columns: 1fr minmax(0, 53vw); }

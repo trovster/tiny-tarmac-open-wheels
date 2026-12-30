@@ -10,12 +10,12 @@ const POLE = 'M-35 168L-16 42'
 /** The Flat Out flag, the same on every game in the series. */
 export const FLAG = `<path d="${POLE}" stroke="#1d1e23" stroke-width="18" stroke-linecap="round"/><path d="${POLE}" stroke="#7b8594" stroke-width="7" stroke-linecap="round"/>
     <path fill="#fff" d="${cloth(0, 1, 0, 1)}"/><path fill="#1d1e23" d="${SQUARES}"/><path fill="none" stroke="#1d1e23" stroke-width="7" stroke-linejoin="round" d="${cloth(0, 1, 0, 1)}"/>`
-/** The app icon: a single-seater from the side, about 260 × 200 from the origin. */
+/** The app icon: a single-seater from the side, about 300 × 225 with its outline. */
 const BODY = 'M-2 150q30-14 92-20l16-20 22-2 6 14q34 2 52-22l14-2-4 34 24 6 2 24H2q-10-4-4-12z', REAR = 'M202 74h52v16h-10l-8 40h-14l4-40h-24z', NOSE = 'M-20 158h48v14h-48z'
 const tyre = (x: number, r: number) => `<circle cx="${x}" cy="${196 - r}" r="${r}"`
 export const ICON = `
-  <g fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"><path d="${BODY}"/><path d="${REAR}"/><path d="${NOSE}"/>${tyre(50, 31)}/>${tyre(210, 36)}/><path transform="translate(100 -26) scale(1.02)" d="${cloth(0, 1, 0, 1)}"/><path d="M66 20l22 90"/></g>
-  <g transform="translate(100 -26) scale(1.02)">${FLAG}</g>
+  <g fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"><path d="${BODY}"/><path d="${REAR}"/><path d="${NOSE}"/>${tyre(50, 31)}/>${tyre(210, 36)}/><path transform="translate(100 -38) scale(1.02)" d="${cloth(0, 1, 0, 1)}"/><path d="M64 133L84 5"/></g>
+  <g transform="translate(100 -38) scale(1.02)">${FLAG}</g>
   <g stroke="#1d1e23" stroke-width="8" stroke-linejoin="round">
     <path fill="#fff6e4" d="${REAR}"/><path fill="#fff6e4" d="${NOSE}"/><path fill="#7fd8f5" d="${BODY}"/>
     <circle cx="117" cy="106" r="17" fill="#ffbe3d"/><path fill="none" stroke-width="7" stroke-linecap="round" d="M104 108h16"/>

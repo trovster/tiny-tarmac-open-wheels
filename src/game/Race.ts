@@ -8,8 +8,8 @@ export type Manners = 'polite' | 'pushy' | 'rude'
 /** `power` is a rival's engine, and `pace` its speed in the corners, both as a share of what the player's car can do. */
 export const MANNERS: { id: Manners; name: string; power: number; pace: number; nerve: number; waits: number }[] = [
   { id: 'polite', name: 'Polite', power: 0.78, pace: 0.78, nerve: 0, waits: 0.2 },
-  { id: 'pushy', name: 'Pushy', power: 0.86, pace: 0.86, nerve: 0.5, waits: 0.06 },
-  { id: 'rude', name: 'Rude', power: 0.93, pace: 0.925, nerve: 1, waits: 0 },
+  { id: 'pushy', name: 'Pushy', power: 0.905, pace: 0.905, nerve: 0.5, waits: 0.06 },
+  { id: 'rude', name: 'Rude', power: 0.95, pace: 0.945, nerve: 1, waits: 0 },
 ]
 /** The regulars, from the front of the grid to the back. */
 export const RIVALS = [
