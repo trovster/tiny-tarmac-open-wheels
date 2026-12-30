@@ -51,9 +51,9 @@ const page = async (html, width, height, transparent = false) => {
 await send('Runtime.enable'); await send('Page.enable')
 const face = `@font-face{font-family:Barlow;font-weight:900;font-style:italic;src:url(data:font/woff2;base64,${readFileSync(join(ROOT, 'node_modules/@fontsource/barlow/files/barlow-latin-900-italic.woff2')).toString('base64')})}`
 
-// 1. Icons: a single-seater and the flag, on the brand background, square and full-bleed (iOS and Android apply their own corner masks).
+// 1. Icons: a single-seater on a kerb, and the flag, on the brand background, square and full-bleed (iOS and Android apply their own corner masks).
 for (const [file, size, fill] of [['favicon-32', 32, 1], ['apple-touch-icon', 180, 0.86], ['icon-192', 192, 0.86], ['icon-512', 512, 0.86]]) {
-  await page(`<body style="margin:0;background:${BG};display:grid;place-items:center;height:100vh"><svg style="width:${fill * 100}%" viewBox="-43 -20 316 232">${ICON}</svg>`, size, size)
+  await page(`<body style="margin:0;background:${BG};display:grid;place-items:center;height:100vh"><svg style="width:${fill * 100}%" viewBox="-43 -20 316 260">${ICON}</svg>`, size, size)
   await shot(`ui/${file}.png`)
 }
 // 2. Logo: the title lockup, on its own and transparent.
