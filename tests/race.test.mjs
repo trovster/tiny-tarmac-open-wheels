@@ -71,10 +71,12 @@ test('no rival has your colour or your number', () => {
     assert.ok(me.colour === colour && me.number === number && rest.every(r => r.colour !== colour && r.number !== number))
   }
 })
-test('kerbs only rattle, and the grass slows you down', () => {
-  const t = tracks[0], b = t.bends[0], run = (s, d) => { const c = new Car(t, CARS[0]); c.reset(s, d); c.v = 38; for (let i = 0; i < 9; i++) c.step(DT, GO); return c }
+test('kerbs fill the battery, and the grass only slows you down', () => {
+  const t = tracks[0], b = t.bends[0], run = (s, d, v = 38) => { const c = new Car(t, CARS[0]); c.reset(s, d); c.v = v; for (let i = 0; i < 9; i++) c.step(DT, GO); return c }
   const kerb = run((b.from + b.to) / 2, b.side * t.half), grass = run(-40, t.half), road = run(-40, 0)
-  assert.ok(kerb.kerb === b.side && !kerb.paved && !kerb.charge)
+  assert.ok(kerb.kerb === b.side && !kerb.paved && kerb.charge > 0.02, `kerb: ${kerb.charge}`)
+  assert.ok(kerb.charge < CAR.boost.fill * 9 * DT, 'late braking fills it faster')
+  const crawl = run((b.from + b.to) / 2, b.side * t.half, 4); assert.ok(crawl.kerb && !crawl.charge, 'nothing for crawling')
   assert.ok(grass.paved && !grass.kerb && !grass.charge && grass.v < road.v)
   assert.ok(!road.paved && !road.kerb)
 })

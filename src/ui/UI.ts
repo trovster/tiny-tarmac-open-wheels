@@ -224,7 +224,7 @@ export class UI {
     this.text('.place b', ordinal(race.place)); this.text('.lap', `Lap ${race.lap}/${race.laps}`)
     this.text('.time b', clock(race.player.finish || race.time)); this.text('.best', race.bestLap ? `Best ${clock(race.bestLap)}` : '')
     const g = this.$('.gauge')
-    g.style.setProperty('--charge', String(car.charge)); g.classList.toggle('full', car.charge >= 1); g.classList.toggle('on', car.boosting); g.classList.toggle('filling', car.late > 0.1)
+    g.style.setProperty('--charge', String(car.charge)); g.classList.toggle('full', car.charge >= 1); g.classList.toggle('on', car.boosting); g.classList.toggle('filling', car.late > 0.1); g.classList.toggle('kerb', car.riding && car.charge < 1)
     const percent = String(Math.round(car.charge * 10) * 10); if (g.ariaValueNow !== percent) g.ariaValueNow = percent
     race.racers.forEach((r, i) => this.dots[i].setAttribute('transform', `translate(${r.car.x.toFixed(1)} ${r.car.z.toFixed(1)})`))
   }

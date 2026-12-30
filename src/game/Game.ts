@@ -223,6 +223,7 @@ export class Game {
       else { this.sound?.play('lap'); this.ui.toast(this.lap === race.laps ? 'Last lap!' : `Lap ${this.lap}`) }
     }
     if (race.time > 3.5) this.tip('late', 'Brake late to fill the battery. Three yellow stripes, two, one… now!')
+    if (car.riding && race.time > 8) this.tip('kerb', 'Kerbs fill the battery too!')
     if (car.tow > 0.7) this.tip('tow', 'Tuck in behind for a tow, then pull out and pass')
     if (car.charge >= 1 && !this.full) { this.sound?.play('full'); this.tip('boost', document.body.classList.contains('touch') ? 'Battery is full! Boost!' : 'Battery is full! Hold B') }
     this.full = car.charge >= 1
@@ -246,7 +247,7 @@ export class Game {
       if (c.paved && c.v > 6 && some(26)) this.puffs.add(x, y, z, place === 'town' ? 0xb9afa3 : place === 'ranch' ? 0xcfae74 : 0x9aa35c, 0.2 + Math.random() * 0.34, 0.6, (Math.random() - 0.5) * 3, 2.4, (Math.random() - 0.5) * 3, 5) // grass and dirt
     }
     if (c.late > 0.3 && some(46)) this.puffs.add(c.x + fx * 1.5 + fz * (Math.random() < 0.5 ? 0.85 : -0.85), c.y + 0.35, c.z + fz * 1.5 - fx * 0.85, Math.random() < 0.5 ? 0x7fd8f5 : 0xe6fbff, 0.13, 0.4, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 9) // the battery filling
-    if (c.kerb && c.v > 20 && some(12)) this.puffs.add(c.x - fz * c.kerb, c.y + 0.1, c.z + fx * c.kerb, Math.random() < 0.5 ? 0xffd27a : 0xfff6e4, 0.1, 0.35, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 9)
+    if (c.riding && some(28)) this.puffs.add(c.x - fz * c.kerb, c.y + 0.1, c.z + fx * c.kerb, Math.random() < 0.5 ? 0xffd27a : 0xfff6e4, 0.12, 0.35, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 9)
     if (c.tow > 0.4 && some(26 * c.tow)) { const o = (Math.random() - 0.5) * 2.6; this.puffs.add(c.x + fx * 3 + fz * o, c.y + 0.5 + Math.random() * 0.9, c.z + fz * 3 - fx * o, 0xffffff, 0.09, 0.3, fx * c.v * 0.25, 0, fz * c.v * 0.25) } // rushing air
     if (c.boosting && some(40)) this.puffs.add(c.x - fx * 3, c.y + 0.5, c.z - fz * 3, Math.random() < 0.5 ? 0x8fe0ff : 0xe6fbff, 0.24, 0.35, 0, 0.5, 0)
   }

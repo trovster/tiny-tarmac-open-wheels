@@ -8,17 +8,18 @@
 <br>
 [Find out more](https://games.trovster.com/tiny-tarmac/open-wheels/)
 
-Six single-seaters, six circuits, and a battery that only fills when you leave the braking late. Boards beside the road and yellow stripes on it count down to each big corner: three, two, one, now.
+Six single-seaters, six circuits, and a battery that fills when you leave the braking late or ride the kerbs. Boards beside the road and yellow stripes on it count down to each big corner: three, two, one, now.
 
 One of the Tiny Tarmac **Flat Out** games: racing games, set in the same small world as [Tiny Tarmac](https://games.trovster.com/tiny-tarmac/), with no parcels and no red truck.
 
 ## How to play
 
-Start at the back, and finish in the top three to open the next track. **Braking late fills the battery**, and holding Boost empties it. Braking early fills nothing, and not braking at all is how you meet the tyres.
+Start at the back, and finish in the top three to open the next track. **Braking late fills the battery**, and so does riding the kerbs, though not as quickly. Holding Boost empties it. Braking early fills nothing, and not braking at all is how you meet the tyres.
 
 - **Tow:** right behind another car the air is thin, and it pulls you along. Tuck in, then pull out and pass.
 - **Wings:** the faster you go, the harder the car grips, so quick corners are quicker than they look.
-- **Grass** slows you down. Kerbs only rattle.
+- **Kerbs** fill the battery for as long as two wheels are on them. They're on the inside of each corner, and on the outside on the way out.
+- **Grass** fills nothing, and slows you down.
 - **Hills** slow you on the way up, and pay it back on the way down.
 
 Choose a track and your rivals, then a car. Each has its own colour and its own number, from 00 to 99. Drag the turntable to turn the car round yourself.

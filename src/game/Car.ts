@@ -15,8 +15,9 @@ export const CAR = {
   wings: 0.75, // and how much more they can do at top speed, as a share of that: the wings press the car down
   steer: 3, // the most the nose turns (rad/s)
   hill: 7, // how much a slope pulls (m/s²)
-  /** Boost: more push and more speed. A full battery lasts `lasts` seconds, and takes about three late stops to fill. */
-  boost: { push: 16, top: 1.2, lasts: 2, fill: 0.72 },
+  /** Boost: more push and more speed. A full battery lasts `lasts` seconds. `fill` is what the latest braking adds each second, and
+   * `kerb` what a kerb would at top speed. A kerb fills it by the metre, so there's nothing to gain by crawling along one. */
+  boost: { push: 16, top: 1.2, lasts: 2, fill: 0.72, kerb: 0.5 },
   /** The hole in the air behind another car: how long it is (m), and how much faster it makes you. */
   tow: { reach: 26, top: 0.09, push: 5 },
 }
@@ -58,7 +59,7 @@ export class Car {
   braking = false; boosting = false
   /** The battery, 0 to 1. */
   charge = 0
-  /** How late this braking is, 0 to 1: what fills the battery. */
+  /** How late this braking is, 0 to 1: what fills the battery fastest. */
   late = 0
   /** How deep it is in the hole behind another car, 0 to 1. The race works this out. */
   tow = 0
@@ -70,6 +71,8 @@ export class Car {
   kerb = 0
   /** Two wheels on the grass. */
   paved = false
+  /** On a kerb, and quick enough for it to fill the battery. */
+  get riding() { return this.kerb !== 0 && this.v > 8 }
   /** Hardest knock since the game last read it (m/s). */
   hit = 0
   /** Share of the standard power: how rivals are made slower. */
@@ -126,12 +129,13 @@ export class Car {
     this.settle()
     this.barrier(dt)
 
-    // Two wheels on a kerb only rattle. Two wheels on the grass slow the car down.
+    // Two wheels on a kerb fill the battery. Two wheels on the grass only slow the car down.
     const side = Math.sign(this.d) || 1, out = Math.abs(this.d) + this.reach - 0.25 - this.track.halfAt(this.s), kerb = this.track.kerb(this.s, side)
     this.kerb = out > 0 && out < KERB + 0.5 && kerb ? side : 0
     this.paved = out > (kerb ? KERB + 0.5 : 0)
+    if (this.riding) this.charge = Math.min(1, this.charge + CAR.boost.kerb * this.v / CAR.top * dt)
   }
-  /** Braking fills the battery, but only if it's late: when there's barely the room left to stop for the corner. */
+  /** Braking fills the battery too, but only if it's late: when there's barely the room left to stop for the corner. */
   private harvest(dt: number, brake: number) {
     const need = (this.v ** 2 - this.safe ** 2) / (2 * CAR.braking)
     this.late = this.braking && brake > 0.4 && need > 0.5 && !this.paved ? clamp((need / Math.max(this.ahead, 1) - 0.4) / 0.45, 0, 1) : 0

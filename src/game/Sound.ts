@@ -74,7 +74,9 @@ export class Sound {
     set(this.rattle.frequency, note / 2); set(this.engineFilter.frequency, 420 + note * 6 + push * 500, 0.08); set(this.engineGain.gain, 0.06 + push * 0.05 + speed * 0.02, 0.08)
     set(this.road.gain, speed * 0.05 + (c.paved ? 0.06 : 0)); set(this.squeal.gain, c.slide * 0.1, 0.04); set(this.screech.gain, c.slide * 0.045, 0.04)
     set(this.rumble.gain, c.kerb && c.v > 3 ? 0.13 : 0, 0.02); set(this.rumbleOsc.frequency, 14 + Math.abs(c.v) * 1.5)
-    set(this.whoosh.gain, c.boosting ? 0.2 : c.tow * 0.07, 0.05); set(this.whine.gain, c.late * 0.05, 0.03); set(this.whineOsc.frequency, 500 + Math.abs(c.v) * 26)
+    set(this.whoosh.gain, c.boosting ? 0.2 : c.tow * 0.07, 0.05)
+    const kerb = c.riding && c.late < 0.1 // a lower, quieter whine than for braking
+    set(this.whine.gain, kerb ? 0.022 : c.late * 0.05, 0.03); set(this.whineOsc.frequency, (500 + Math.abs(c.v) * 26) * (kerb ? 0.6 : 1))
   }
   private tone(type: Wave, from: number, to: number, length: number, level: number, delay = 0) {
     const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain()

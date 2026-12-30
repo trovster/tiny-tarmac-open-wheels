@@ -48,6 +48,7 @@ body:not([data-screen=playing]) :is(.hud, .touch-controls), body:not([data-scree
 .gauge { --charge: 0; position: absolute; left: 50%; bottom: calc(var(--gap) + var(--b)); translate: -50%; width: clamp(150px, 34vmin, 320px); height: clamp(26px, 5vmin, 42px); padding: 5px 9px; background: var(--ink); clip-path: polygon(.8em 0, 100% 0, calc(100% - .8em) 100%, 0 100%); }
 .gauge i { display: block; height: 100%; background: repeating-linear-gradient(105deg, #2f9fd0 0 18px, #7fd8f5 18px 36px); clip-path: inset(0 calc(100% - var(--charge) * 100%) 0 0); }
 .gauge span { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(14px, 2.7vmin, 22px); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.gauge.kerb { background: #a8452f; } /* riding a kerb: red, and grey for late braking */
 .gauge.filling { background: #55565f; }
 .gauge.full { background: var(--yellow); }
 .gauge.on i { animation: rush .3s linear infinite; }
