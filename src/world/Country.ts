@@ -1,16 +1,16 @@
 import { BufferAttribute, DoubleSide, Group, Mesh, MeshLambertMaterial, PlaneGeometry } from 'three'
 import { TRAFFIC } from '../models'
 import { Batch, shade } from '../Shapes'
-import { AWNINGS, BLUE, clear, CORAL, FLAGS, GREEN, hedge, INK, IRON, palm, pine, RED, SKY, STEEL, TARMAC, tree, WHITE, WOOD, WATER, YELLOW } from './Props'
+import { AWNINGS, BLUE, clear, CORAL, FLAGS, GREEN, hedge, INK, IRON, palm, pine, puddle, RED, SKY, STEEL, TARMAC, tree, WHITE, WOOD, WATER, YELLOW } from './Props'
 import type { Kit, Spot } from './Props'
-import { LAKE } from './Land'
+import { LAKE, shore } from './Land'
 
 type Mover = (time: number) => void
 const pair = (f: (side: number) => void) => { f(-1); f(1) }
 
 /** Room for something `long` by `deep` beside the road, or undefined. `d` is from the barrier to its middle. */
 function beside(kit: Kit, s: number, side: number, long: number, deep: number, d = deep / 2 + 5): Spot | undefined {
-  const { track, land } = kit, p = track.beside(s, side * (track.edgeAt(s) + d)), yaw = p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.PI // +z faces away from the road
+  const { track, land } = kit, p = track.beside(s, side * (track.edgeAt(s) + d)), yaw = p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2) // +z faces away from the road
   for (let u = -long / 2; u <= long / 2; u += 4) for (const v of [-deep / 2, 0, deep / 2]) if (!clear(kit, p.x + Math.cos(yaw) * u + Math.sin(yaw) * v, p.z - Math.sin(yaw) * u + Math.cos(yaw) * v)) return
   for (let u = -long / 2; u <= long / 2; u += 4) kit.taken.push([p.x + Math.cos(yaw) * u, p.z - Math.sin(yaw) * u, deep / 2 + 1])
   return { x: p.x, y: Math.max(p.y - 0.1, land.y(p.x, p.z)), z: p.z, yaw }
@@ -67,7 +67,7 @@ function plot(kit: Kit, at: number, side: number, room: number, wish = room + 6)
   for (let k = 0; k < 60; k++) for (const turn of [1, -1]) for (const flip of [side, -side]) {
     const s = at * track.length + k * turn * 9, p = track.beside(s, flip * (track.edgeAt(s) + wish))
     if (!clear(kit, p.x, p.z, room)) continue
-    kit.taken.push([p.x, p.z, room + 1]); return { ...p, y: land.y(p.x, p.z), yaw: p.yaw + (flip > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.PI }
+    kit.taken.push([p.x, p.z, room + 1]); return { ...p, y: land.y(p.x, p.z), yaw: p.yaw + (flip > 0 ? -Math.PI / 2 : Math.PI / 2) } // +z faces away from the road here, too
   }
 }
 function marquee(kit: Kit, at: Spot, colour: number, w = 6, d = 5) {
@@ -107,7 +107,7 @@ export function* country(kit: Kit, root: Group): Generator<void, Mover[]> {
   for (let i = 0; i < 3; i++) { const p = plot(kit, 0.2 + i * 0.3, i % 2 ? 1 : -1, 10, 17); if (p) parked(kit, p, 6, 2); yield }
   for (let s = 30; s < track.length; s += 74) for (const side of [-1, 1]) { // marshals in orange, with a flag
     const p = track.beside(s, side * (track.edgeAt(s) + 2.6)); if (track.aloft(s) || track.distance(p.x, p.z) < track.edgeAt(s) + 1.5 || kit.taken.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 1) || rand() < 0.4) continue
-    const b = solid.put(p, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.PI)
+    const b = solid.put(p, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2))
     b.box(0xf08a2c, 1.9, 0.14, 1.7, { y: 2.3 }).box(WHITE, 1.6, 0.9, 1.3).box(0xd9d4c8, 0.1, 2.3, 0.1, { x: -0.8, z: 0.6 }).box(0xd9d4c8, 0.1, 2.3, 0.1, { x: 0.8, z: 0.6 }).cylinder(0xf08a2c, 0.3, 1.1, { x: 1.4, z: -0.4 }, 7, 0.24).blob(0xf0c9a4, 0.24, { x: 1.4, y: 1.3, z: -0.4 }).box(0xe9e2d2, 0.05, 1.4, 0.05, { x: 1.8, y: 0.8, z: -0.7, rx: -0.5 }).box(pick([YELLOW, 0x37b78c, BLUE]), 0.05, 0.6, 0.9, { x: 1.8, y: 1.7, z: -1.5 })
   }
   void ground; void glass; void land
@@ -117,21 +117,21 @@ export function* country(kit: Kit, root: Group): Generator<void, Mover[]> {
 const PLACES: Record<'lake' | 'ranch' | 'forest' | 'airfield' | 'funfair', (kit: Kit, root: Group, movers: Mover[]) => Generator<void, void>> = {
   /** A park in a city by the sea: palms, sails and black swans. */
   *lake(kit, root, movers) {
-    const { solid, ground, rand, pick, land, track } = kit, [lx, lz, rx, rz] = track.def.lake!, g = ground.at(lx, lz)
-    const oval = (k: number, n = 48): [number, number][] => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * rx * k, Math.sin(i / n * Math.PI * 2) * rz * k])
+    const { solid, ground, rand, pick, land, track } = kit, lake = track.def.lake!, [lx, lz, rx, rz] = lake, g = ground.at(lx, lz)
+    const oval = (k: number, n = 72): [number, number][] => Array.from({ length: n }, (_, i) => { const [x, z] = shore(lake, i / n * Math.PI * 2, k); return [x - lx, z - lz] })
     g.poly(shade(WATER, 1.12), oval(1.16), { y: LAKE }).poly(WATER, oval(0.99), { y: LAKE + 0.01 }).poly(shade(WATER, 0.9), oval(0.8), { y: LAKE + 0.02 })
-    for (let i = 0; i < 110; i++) { const a = rand() * 6.3, r = Math.sqrt(rand()) * 0.94; g.quad(shade(WATER, 1.3), 1.6 + rand() * 3.4, 0.16, Math.cos(a) * r * rx, Math.sin(a) * r * rz, LAKE + 0.03) }
+    for (let i = 0; i < 220; i++) { const [x, z] = shore(lake, rand() * 6.3, Math.sqrt(rand()) * 0.94); g.quad(shade(WATER, 1.3), 1.6 + rand() * 3.4, 0.16, x - lx, z - lz, LAKE + 0.03) }
     const boat = (hull: number, sail: number) => { const b = new Batch(); b.prism(hull, [[1, -2.2], [1, 1], [0, 2.8], [-1, 1], [-1, -2.2]].map(([x, z]): [number, number] => [x, z]).reverse(), 0.7, {}, 1.1, WOOD).cylinder(0xe9e2d2, 0.07, 6, { y: 0.6, z: 0.4 }, 6); b.tri(sail, [0.02, 1.2, 0.3], [0.02, 6.3, 0.3], [0.5, 1.2, -2.2]).tri(sail, [0.02, 1.2, 0.3], [0.5, 1.2, -2.2], [0.02, 6.3, 0.3]).tri(0xffffff, [0, 1.2, 0.6], [0.2, 1, 2.6], [0, 5.4, 0.6]).tri(0xffffff, [0, 1.2, 0.6], [0, 5.4, 0.6], [0.2, 1, 2.6]); return b.mesh() }
-    for (let i = 0; i < 7; i++) { // boats that go slowly round
-      const m = boat(pick([0xe9e2d2, RED, BLUE, 0x37b78c]), pick([0xffffff, SKY, YELLOW, CORAL])), a0 = i * 0.9, k = 0.38 + (i % 3) * 0.2, v = 0.02 + (i % 2) * 0.012
+    for (let i = 0; i < 12; i++) { // boats that go slowly round
+      const m = boat(pick([0xe9e2d2, RED, BLUE, 0x37b78c]), pick([0xffffff, SKY, YELLOW, CORAL])), a0 = i * 0.55, k = 0.5 + (i % 3) * 0.19, v = 0.02 + (i % 2) * 0.012
       root.add(m); movers.push(t => { const a = a0 + t * v; m.position.set(lx + Math.cos(a) * rx * k, LAKE - 0.1 + Math.sin(t * 1.3 + i) * 0.05, lz + Math.sin(a) * rz * k); m.rotation.set(0, Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz), Math.sin(t * 0.9 + i) * 0.08) })
     }
-    for (let i = 0; i < 14; i++) { const a = rand() * 6.3, b = solid.put({ x: lx + Math.cos(a) * rx * 0.88, z: lz + Math.sin(a) * rz * 0.86 }, rand() * 6, LAKE); b.blob(0x23242b, 0.5, { y: 0.24, sz: 1.5, sy: 0.7 }).cylinder(0x23242b, 0.09, 0.9, { y: 0.4, z: 0.62, rx: 0.2 }, 6).blob(0x23242b, 0.15, { y: 1.32, z: 0.84 }).box(RED, 0.1, 0.08, 0.3, { y: 1.27, z: 1.02 }) }
+    for (let i = 0; i < 30; i++) { const [x, z] = shore(lake, rand() * 6.3, 0.9), b = solid.put({ x, z }, rand() * 6, LAKE); b.blob(0x23242b, 0.5, { y: 0.24, sz: 1.5, sy: 0.7 }).cylinder(0x23242b, 0.09, 0.9, { y: 0.4, z: 0.62, rx: 0.2 }, 6).blob(0x23242b, 0.15, { y: 1.32, z: 0.84 }).box(RED, 0.1, 0.08, 0.3, { y: 1.27, z: 1.02 }) }
     for (const a of [0.6, 2.4, 3.9, 5.4]) { // jetties
-      const x = lx + Math.cos(a) * rx * 1.12, z = lz + Math.sin(a) * rz * 1.12, b = solid.put({ x, z }, Math.atan2(lx - x, lz - z), 0.1)
+      const [x, z] = shore(lake, a, 1.06), [u, v] = shore(lake, a, 0.8), b = solid.put({ x, z }, Math.atan2(u - x, v - z), 0.1)
       for (let i = 0; i < 12; i++) b.box(shade(0xa9825a, 0.9 + (i % 3) * 0.08), 2, 0.12, 0.9, { z: i * 0.95 - 3 }); for (let i = 0; i < 4; i++) pair(s => b.cylinder(0x6b5140, 0.13, 2.6, { x: s, y: -2, z: i * 3 - 1.4 }, 6))
     }
-    for (let i = 0; i < 70; i++) { const a = i / 70 * 6.28 + rand() * 0.1, k = Math.sqrt(1.2 + rand() * 0.25), x = lx + Math.cos(a) * rx * k, z = lz + Math.sin(a) * rz * k, b = solid.at(x, z, land.y(x, z)); for (let j = 0; j < 5; j++) b.box(shade(0x8fa050, 0.8 + rand() * 0.4), 0.1, 1 + rand() * 0.7, 0.1, { x: rand() * 1.4, z: rand() * 1.4, rz: (rand() - 0.5) * 0.4 }) } // reeds
+    for (let i = 0; i < 110; i++) { const [x, z] = shore(lake, rand() * 6.28, 1.04 + rand() * 0.06), b = solid.at(x, z, land.y(x, z)); for (let j = 0; j < 5; j++) b.box(shade(0x8fa050, 0.8 + rand() * 0.4), 0.1, 1 + rand() * 0.7, 0.1, { x: rand() * 1.4, z: rand() * 1.4, rz: (rand() - 0.5) * 0.4 }) } // reeds
     yield
     const cafe = plot(kit, 0.55, 1, 9, 16)
     if (cafe) { const b = solid.put(cafe, cafe.yaw); b.box(0xf1eee6, 14, 3.4, 7).gable(0x3f8f86, 0xf1eee6, 15.4, 2.6, 8.6, { y: 3.4 }); for (let i = -2; i <= 2; i++) { kit.glass.put(cafe, cafe.yaw).box(0x7fa9b4, 1.9, 1.9, 0.1, { x: i * 2.6, y: 0.8, z: -3.52 }); b.cylinder(0x4a515c, 0.05, 2.2, { x: i * 2.8, z: -6 }, 5).cone(pick(AWNINGS), 1.3, 0.5, { x: i * 2.8, y: 2.2, z: -6 }, 8) } }
@@ -146,17 +146,17 @@ const PLACES: Record<'lake' | 'ranch' | 'forest' | 'airfield' | 'funfair', (kit:
   /** Dry hills, a tower, and a very big flag. */
   *ranch(kit, root, movers) {
     const { solid, rand, pick, land } = kit
-    const pole = plot(kit, 0.17, 1, 7, 15)
+    const pole = plot(kit, 0.09, -1, 1.5, 4.5)
     if (pole) {
-      const { x, y, z } = pole, tall = 19, w = 17, h = 9.4, b = solid.at(x, z, y - 0.4)
+      const { x, y, z, yaw } = pole, tall = 14, w = 17, h = 9.4, b = solid.at(x, z, y - 0.4)
       b.cylinder(0xbab3a6, 2, 0.9, {}, 16).cylinder(0xe4e6ea, 0.36, tall, { y: 0.8 }, 12, 0.2).blob(YELLOW, 0.5, { y: tall + 1 })
       const cloth = new Mesh(flagCloth(w, h), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), p = cloth.geometry.attributes.position as BufferAttribute, flat = Float32Array.from(p.array)
-      cloth.position.set(x, y + tall - h / 2 - 0.2, z); cloth.rotation.set(0.62, 0.12, 0, 'YXZ'); cloth.castShadow = true; cloth.frustumCulled = false; root.add(cloth) // it leans back, to be seen from above
+      cloth.position.set(x, y + tall - h / 2 - 0.2, z); cloth.rotation.set(0.75, yaw - 2.2, 0, 'YXZ'); cloth.castShadow = true; cloth.frustumCulled = false; root.add(cloth) // it leans back, to be seen from above
       movers.push(t => { for (let i = 0; i < p.count; i++) { const u = flat[i * 3] / w; p.setZ(i, Math.sin(u * 9 - t * 4) * u * 1.1 + Math.sin(u * 4 - t * 2.3 + flat[i * 3 + 1] * 0.2) * u * 0.7) } p.needsUpdate = true; cloth.geometry.computeVertexNormals() })
     }
     const tower = plot(kit, 0.72, -1, 8, 16)
-    if (tower) { // for looking at the view: a red ribbon up the back, and a platform
-      const b = solid.put(tower, tower.yaw), top = 21
+    if (tower) { // for looking at the view: a red ribbon down the front, and a platform
+      const b = solid.put(tower, tower.yaw + Math.PI), top = 14
       b.cylinder(0xd9d4c8, 4, 0.5, { y: -0.3 }, 20); pair(s => pair(t => { b.cylinder(0xe9e6de, 0.22, top, { x: s * 1.5, z: t * 1.5 }, 8) })); b.box(0xc3c7cc, 2.2, top, 2.2)
       for (let i = 0; i < 26; i++) { const t = i / 25, v = 5.4 * (1 - t) ** 1.7 + 1.8; for (let k = -4; k <= 4; k++) b.box(RED, 0.16, 1.15, 0.22, { x: k * (0.44 + (1 - t) * 0.12), y: t * (top + 2), z: v, rx: -0.5 * (1 - t) }) }
       b.box(0x3b4048, 7, 0.4, 6, { y: top }).box(RED, 7.4, 0.3, 6.4, { y: top + 3 }); for (let i = -3; i <= 3; i++) pair(s => b.box(0xe9e6de, 0.1, 1.1, 0.1, { x: i, y: top + 0.4, z: s * 2.9 })); pair(s => b.box(0xe9e6de, 6.4, 0.1, 0.1, { y: top + 1.5, z: s * 2.9 }).box(0xe9e6de, 0.16, 2.7, 0.16, { x: s * 3.2, y: top + 0.4 }))
@@ -220,18 +220,18 @@ const PLACES: Record<'lake' | 'ranch' | 'forest' | 'airfield' | 'funfair', (kit:
       if (what < 0.15 && gap > 14) tree(kit, x, z, 1.5 + rand(), pick([0x6f9058, 0x7f9a5a]))
       else if (what < 0.23 && gap > 9) { for (let i = 0; i < 4; i++) hedge(kit, x + i * 1.6, z, 1.7, 1, 1.1) }
       else if (what < 0.34 && gap > 7) { const b = solid.put({ x, z }, rand() * 6, y), c = pick([RED, BLUE, 0x37b78c, 0xf08a2c, YELLOW]); b.gable(c, shade(c, 0.8), 3, 1.6, 2.6).box(0x3a3f48, 0.06, 0.9, 0.8, { x: 1.5 }) } // tents, optimistically
-      else if (what < 0.44) { const g = ground.at(x, z, y + 0.12), r = 0.8 + rand() * 1.4; g.disc(0x6d8391, r, 0, 0, 0).disc(0x8fa6b5, r * 0.6, r * 0.1, r * 0.1, 0.02) }
+      else if (what < 0.44) puddle(ground.at(x, z, y + 0.12), rand, 1 + rand() * 1.6, 0.8 + rand(), (u, v, up) => [u, up, v])
     })
   },
   /** A big wheel, a helter-skelter, and blossom. */
   *funfair(kit, root, movers) {
-    const { solid, glass, rand, pick, land } = kit, wheel = plot(kit, 0.02, 1, 13, 42) ?? plot(kit, 0.24, 1, 12, 20)
+    const { solid, glass, rand, pick, land } = kit, wheel = plot(kit, 0.31, -1, 9, 12.5)
     if (wheel) {
-      const { x, y, z, yaw } = wheel, r = 11, hub = r + 2.4, b = solid.put(wheel, yaw), spin = new Group(), w = new Batch(), cars: Mesh[] = [], lean = -0.3 // tipped back a little, so that it can be seen from above
+      const { x, y, z, yaw } = wheel, r = 8, hub = r + 2.4, b = solid.put(wheel, yaw), spin = new Group(), w = new Batch(), cars: Mesh[] = []
       b.box(0xbab3a6, 12, 0.6, 6, { y: -0.3 }); pair(s => pair(t => b.box(0xe9e2d2, 0.4, hub + 0.6, 0.4, { x: t * 3.2, z: s * 1.6, rz: t * 0.24 })))
       for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; pair(s => w.box(i % 2 ? WHITE : RED, 0.36, r * 0.178, 0.3, { x: Math.cos(a) * r, y: Math.sin(a) * r, z: s * 0.9, rz: a })) }
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pair(s => w.box(0xe9e2d2, 0.14, r, 0.14, { z: s * 0.9, rz: a })) ; w.box(SKY, 0.16, 0.16, 1.9, { x: Math.cos(a) * r, y: Math.sin(a) * r - 0.08 }) }
-      w.cylinder(YELLOW, 1, 2.6, { z: -1.3, rx: Math.PI / 2 }, 16); spin.add(w.mesh()); const frame = new Group(); frame.position.set(x, y + hub, z); frame.rotation.set(0, yaw, 0); frame.add(spin); root.add(frame); void lean
+      w.cylinder(YELLOW, 1, 2.6, { z: -1.3, rx: Math.PI / 2 }, 16); spin.add(w.mesh()); const frame = new Group(); frame.position.set(x, y + hub, z); frame.rotation.set(0, yaw, 0); frame.add(spin); root.add(frame)
       for (let i = 0; i < 12; i++) { const c = new Batch(), k = FLAGS[i % FLAGS.length]; c.box(k, 1.7, 0.9, 1.5, { y: -2.1 }).box(shade(k, 0.8), 1.9, 0.16, 1.7, { y: -0.5 }); pair(s => pair(t => c.box(0xe9e2d2, 0.08, 0.9, 0.08, { x: s * 0.75, y: -1.3, z: t * 0.65 }))); const m = c.mesh(); cars.push(m); frame.add(m) }
       movers.push(t => { const a0 = t * 0.16; spin.rotation.z = a0; cars.forEach((m, i) => { const a = a0 + i / 12 * Math.PI * 2; m.position.set(Math.cos(a) * r, Math.sin(a) * r, 0) }) })
     }

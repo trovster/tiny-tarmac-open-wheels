@@ -3,6 +3,7 @@ import type { Group, Material, MeshBasicMaterial } from 'three'
 import type { Track } from '../game/Track'
 import type { Area } from '../game/Tracks'
 import { Grid, seeded, shade } from '../Shapes'
+import type { Batch, Point } from '../Shapes'
 import type { Land } from './Land'
 
 export const YELLOW = 0xffbe3d, INK = 0x24262c, SKY = 0x7fd8f5, GREEN = 0x1f5a48, CORAL = 0xff8f7a, RED = 0xd8352c, WHITE = 0xf3ead6, BLUE = 0x3f62b8
@@ -45,6 +46,11 @@ export function words(text: string, colour: string, width: number, x: number, z:
   return m
 }
 
+/** Standing water: a dark edge, and the sky in the middle. `at` turns metres along and across into a place on the ground. */
+export function puddle(b: Batch, rand: () => number, long: number, wide: number, at: (u: number, v: number, up: number) => Point) {
+  const n = 20, a = rand() * 6, c = rand() * 6, edge = (i: number, k: number) => { const t = i / n * Math.PI * 2, r = k * (1 + 0.16 * Math.sin(2 * t + a) + 0.13 * Math.sin(3 * t + c)); return [Math.sin(t) * r * long, Math.cos(t) * r * wide] }
+  for (const [j, [k, colour]] of ([[1, 0x353b49], [0.88, 0x41506a], [0.72, 0x506580], [0.5, 0x63809b]] as const).entries()) for (let i = 0; i < n; i++) { const p = edge(i, k), q = edge(i + 1, k); b.tri(colour, at(0, 0, j * 0.002), at(p[0], p[1], j * 0.002), at(q[0], q[1], j * 0.002)) }
+}
 
 /** A round, leafy tree. */
 export function tree({ solid, leaves, rand, land }: Kit, x: number, z: number, r = 1.6 + rand() * 0.9, colour = 0x8cb552) {

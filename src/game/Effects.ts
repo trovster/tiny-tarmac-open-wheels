@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CustomBlending, DoubleSide, Euler, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OneFactor, OneMinusDstColorFactor, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import type { Car } from './Car'
 
 const m4 = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), tilt = new Euler()
@@ -94,13 +94,13 @@ export function glow(w: number, h: number, colour: number, level: (u: number, v:
   canvas.width = w; canvas.height = h
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = level((x + 0.5) / w, (y + 0.5) / h) * 255; image.data.set([v, v, v, 255], (y * w + x) * 4) }
   ctx.putImageData(image, 0, 0)
-  return new MeshBasicMaterial({ map: new CanvasTexture(canvas), color: colour, transparent: true, blending: AdditiveBlending, depthWrite: false })
+  return new MeshBasicMaterial({ map: new CanvasTexture(canvas), color: colour, transparent: true, blending: CustomBlending, blendSrc: OneMinusDstColorFactor, blendDst: OneFactor, depthWrite: false }) // overlapping lights never add up to white
 }
 
 /** Fans of light on the road ahead of each car. */
 export function headlights(n: number) {
   const beam = (x: number, far: number) => { const spread = 0.05 + far * 0.2, across = Math.abs(x) / spread; return Math.exp(-across * across) }
-  const material = glow(128, 256, 0xffdf9e, (u, v) => { const far = 1 - v; return Math.min(1, 0.42 * (beam(u - 0.44 + far * 0.08, far) + beam(u - 0.56 - far * 0.08, far)) * (1 - far) ** 1.5 * Math.min(1, far * 8)) })
+  const material = glow(128, 256, 0xffdf9e, (u, v) => { const far = 1 - v; return Math.min(1, 0.36 * (beam(u - 0.44 + far * 0.08, far) + beam(u - 0.56 - far * 0.08, far)) * (1 - far) ** 1.5 * Math.min(1, far * 8)) })
   const m = new InstancedMesh(new PlaneGeometry(15, 18).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.2, 11), material, n)
   m.frustumCulled = false
   return Object.assign(m, { place: (cars: readonly Car[]) => { cars.forEach((c, i) => m.setMatrixAt(i, m4.compose(p.set(c.x, c.y, c.z), q.setFromEuler(tilt.set(-Math.atan(c.slope) * Math.cos(c.angle), c.yaw, 0, 'YXZ')), s.setScalar(1)))); m.instanceMatrix.needsUpdate = true } })

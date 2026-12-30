@@ -128,7 +128,7 @@ export class Game {
       this.scene.add(this.world.root)
       const m = this.light.set(def.light)
       this.world.mood(m.glow)
-      this.beams.visible = m.glow > 0.4; this.beams.material.opacity = m.glow ** 2; this.rain.mesh.visible = def.light === 'rain'
+      this.beams.visible = m.glow > 0.4; this.beams.material.color.set(0xffdf9e).multiplyScalar(m.glow ** 2); this.rain.mesh.visible = def.light === 'rain'
     }
     vehicleMood(this.light.current.glow)
     this.cars.forEach(c => { c.root.removeFromParent(); c.dispose() })

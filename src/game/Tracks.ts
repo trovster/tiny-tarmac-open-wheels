@@ -19,7 +19,7 @@ export interface TrackDef {
   hills?: [at: number, height: number][]
   /** Where the walls close in: from and to as shares of a lap, and the new `half`. */
   squeeze?: [from: number, to: number, half: number]
-  /** An oval lake: its middle, and half its size each way. */
+  /** A lake with rounded corners: its middle, and half its size each way. */
   lake?: [x: number, z: number, rx: number, rz: number]
   /** For the town: the sea, the parks, and the castle. */
   water?: Area
@@ -30,8 +30,8 @@ export interface TrackDef {
 export const TRACKS: TrackDef[] = [
   { // Melbourne: round the lake in the park
     id: 'lakeside', name: 'Lakeside', place: 'lake', light: 'morning', laps: 3, half: 7.5, verge: 4, grip: 1, start: 120,
-    corners: [[-205, 100, 32], [82, 100, 22], [108, 58, 22], [205, 50, 28], [212, -55, 30], [122, -100, 34], [20, -78, 60], [-90, -108, 34], [-134, -58, 22], [-212, -42, 28]],
-    hills: [[0, 0], [0.5, 1.5], [0.75, 0.5]], lake: [-20, 14, 88, 40],
+    corners: [[-205, 100, 32], [82, 100, 22], [108, 58, 22], [205, 50, 28], [212, -55, 30], [122, -100, 34], [20, -64, 60], [-90, -108, 34], [-134, -58, 22], [-212, -42, 28]],
+    hills: [[0, 0], [0.5, 1.5], [0.75, 0.5]], lake: [0, -2, 164, 36],
   },
   { // Austin: up the hill to a hairpin, and down through the esses
     id: 'lone-star', name: 'Lone Star', place: 'ranch', light: 'noon', laps: 3, half: 7.5, verge: 4, grip: 1, start: 130,

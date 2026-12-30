@@ -30,8 +30,8 @@ export function* town(kit: Kit, truck?: Spot) {
   const wet = (c: number, r: number) => inside(water, c * CELL, r * CELL), green = (c: number, r: number) => inside(parks, c * CELL, r * CELL)
   /** Inside the castle's walls, or close to them. */
   const kept = (c: number, r: number) => castles.some(([x0, z0, x1, z1]) => c * CELL > x0 - 9 && c * CELL < x1 + 9 && r * CELL > z0 - 9 && r * CELL < z1 + 9)
-  const road = (c: number, r: number) => street(c, r) && !green(c, r) && !kept(c, r)
   const clear = edge + 3, ends: End[] = []
+  const road = (c: number, r: number) => street(c, r) && !green(c, r) && !kept(c, r) && gap(c, r) > clear // paved beside the track
   const free = (c: number, r: number) => c >= c0 && c <= c1 && r >= r0 && r <= r1 && !used.has(key(c, r)) && !kept(c, r) && !road(c, r) && !wet(c, r) && !green(c, r) && gap(c, r) > clear
   if (truck) for (const o of [-4, 0, 4]) for (const w of [-3, 0, 3]) { const { x, z, yaw } = truck; used.add(key(Math.round((x + Math.sin(yaw) * o + Math.cos(yaw) * w) / CELL), Math.round((z + Math.cos(yaw) * o - Math.sin(yaw) * w) / CELL))) } // nothing else goes there
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
@@ -44,7 +44,7 @@ export function* town(kit: Kit, truck?: Spot) {
       if (down(c)) g.quad(shade(TARMAC, 1.02 + rand() * 0.06), 7.4, CELL, 0, 0, Y.street)
       if (over(r)) g.quad(shade(TARMAC, 1.02 + rand() * 0.06), CELL, 7.4, 0, 0, Y.street + 0.002)
       if (!both) for (const o of [-3, 3]) g.quad(shade(PAINT, 0.85), down(c) ? 0.16 : 2.6, down(c) ? 2.6 : 0.16, down(c) ? 0 : o, down(c) ? o : 0, Y.street + 0.006)
-      if (!both && gap(c, r) > clear) for (const s of [-1, 1]) { // the next plot is on the track: shut the street, and let the traffic build up
+      if (!both) for (const s of [-1, 1]) { // the next plot is on the track: shut the street, and let the traffic build up
         const [dx, dz] = down(c) ? [0, s] : [s, 0]
         if (gap(c + dx, r + dz) <= clear && !wet(c + dx, r + dz)) ends.push([x + dx * CELL / 2, z + dz * CELL / 2, Math.atan2(dx, dz), !road(c - dx, r - dz) ? 1 : 3])
       }

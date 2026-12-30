@@ -1,12 +1,14 @@
 import { Color } from 'three'
 import type { Track } from '../game/Track'
 import { clamp } from '../game/Track'
-import type { Place } from '../game/Tracks'
+import type { Place, TrackDef } from '../game/Tracks'
 import { Grid, shade } from '../Shapes'
 import type { Point } from '../Shapes'
 
 const CELL = 5, MARGIN = 80 // size of a square of ground, and how much there is outside the track (m)
 export const LAKE = -0.9 // height of the water
+/** A place on the shore of a lake, or `k` times as far out, all the way round as `a` goes from 0 to 2π. */
+export const shore = ([x, z, rx, rz]: NonNullable<TrackDef['lake']>, a: number, k = 1): [number, number] => { const c = Math.cos(a), s = Math.sin(a); return [x + Math.sign(c) * Math.sqrt(Math.abs(c)) * rx * k, z + Math.sign(s) * Math.sqrt(Math.abs(s)) * rz * k] }
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 /** How hilly it is away from the road (m), and the colours of the grass. */
 const LOOK: Record<Exclude<Place, 'town'>, { hills: number; grass: [number, number] }> = {
@@ -52,7 +54,7 @@ export class Land {
     }
   }
   /** 1 on the lake's shore, less inside, and more outside. */
-  private lake(x: number, z: number) { const l = this.track.def.lake; return l ? Math.hypot((x - l[0]) / l[2], (z - l[1]) / l[3]) ** 2 : 9 }
+  private lake(x: number, z: number) { const l = this.track.def.lake; return l ? Math.sqrt(((x - l[0]) / l[2]) ** 4 + ((z - l[1]) / l[3]) ** 4) : 9 }
   wet(x: number, z: number, room = 0) { const l = this.track.def.lake; return !!l && this.lake(x, z) < 1.2 + room / 12 }
   /** Height of the ground. */
   y(x: number, z: number) {
@@ -72,7 +74,7 @@ export class Land {
         const patch = 0.5 + 0.5 * Math.sin(x * 0.05 + Math.sin(z * 0.04) * 2)
         for (const t of [[p(0, 0), p(0, 1), p(1, 0)], [p(1, 0), p(0, 1), p(1, 1)]] as [Point, Point, Point][]) {
           const low = Math.min(...t.map(q => q[1])), steep = Math.max(...t.map(q => q[1])) - low
-          mixed.copy(a).lerp(b, patch); if (def.lake && low < -0.4) mixed.lerp(sand, 0.85); else if (steep > 2.2) mixed.lerp(bank, Math.min(0.7, (steep - 2.2) * 0.4))
+          mixed.copy(a).lerp(b, patch); if (this.lake(x, z) < 2 && low < -0.4) mixed.lerp(sand, 0.85); else if (steep > 2.2) mixed.lerp(bank, Math.min(0.7, (steep - 2.2) * 0.4))
           g.tri(shade(mixed, 0.95 + rand() * 0.1), ...t)
         }
       }

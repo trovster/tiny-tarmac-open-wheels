@@ -1,4 +1,4 @@
-import { Color, ConeGeometry, Group, InstancedMesh, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { Color, ConeGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, RingGeometry, Vector3 } from 'three'
 import { grid } from '../game/Race'
 import { fastest } from '../game/Driver'
 import { CAR } from '../game/Car'
@@ -10,7 +10,7 @@ import type { Point } from '../Shapes'
 import { redTruck } from '../models'
 import { country, startLine } from './Country'
 import { Land } from './Land'
-import { BLUE, clear, CORAL, dispose, FLAGS, GREEN, INK, inside, IRON, KERBSTONE, PAINT, PAVING, RED, SKY, STEEL, STONE, TARMAC, tree, WHITE, words, Y, YELLOW } from './Props'
+import { BLUE, clear, CORAL, dispose, FLAGS, GREEN, INK, inside, IRON, KERBSTONE, PAINT, PAVING, puddle, RED, SKY, STEEL, STONE, TARMAC, tree, WHITE, words, Y, YELLOW } from './Props'
 import type { Kit, Pick, Spot } from './Props'
 import { street, town } from './Town'
 
@@ -29,6 +29,9 @@ export class World {
   private deckMaterial = flat()
   private pools?: InstancedMesh
   private crowd!: Crowd
+  /** Where it's wet, for the rain to land in, and where the stripes that count down to a corner are (m). */
+  private pond: Point[] = []; private marks: number[] = []
+  private drops?: (time: number) => void
   private kit!: Kit
   /** Things that move by themselves: a flag, a big wheel. */
   private movers: ((time: number) => void)[] = []
@@ -55,7 +58,7 @@ export class World {
     w.stands(kit); yield
     w.crowd = new Crowd(kit.people, rand, track.def.light === 'rain'); yield
     for (const [grid, material, cast] of [[kit.ground, flat(), false], [kit.solid, flat(), true], [kit.leaves, w.leafMaterial, true], [kit.glass, w.glassMaterial, false], [kit.deck, w.deckMaterial, true]] as const) for (const m of grid.meshes(material, cast)) { w.root.add(m); yield }
-    w.root.add(w.crowd.root); w.lettering()
+    w.root.add(w.crowd.root); w.ripples(rand); w.lettering()
     return w
   }
   /** How brightly the windows and lamps are lit, 0 to 1. */
@@ -66,16 +69,16 @@ export class World {
     const { lamps } = this.kit
     if (light < 0.4 || this.pools || !lamps.length) return
     const m = new Matrix4()
-    this.pools = new InstancedMesh(new PlaneGeometry(19, 19).rotateX(-Math.PI / 2), glow(128, 128, 0xffa03c, (u, v) => 0.75 * light * Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 1.8), lamps.length)
+    this.pools = new InstancedMesh(new PlaneGeometry(19, 19).rotateX(-Math.PI / 2), glow(128, 128, 0xffa03c, (u, v) => 0.6 * light ** 2 * Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 1.8), lamps.length)
     lamps.forEach((l, i) => this.pools!.setMatrixAt(i, m.makeTranslation(l.x, l.y + 0.13, l.z)))
     this.pools.frustumCulled = false; this.root.add(this.pools)
   }
   /** `s` is where the player is: the bridge fades while they're under it. */
   update(time: number, dt: number, s: number) {
-    this.crowd.update(time); for (const move of this.movers) move(time)
+    this.crowd.update(time); this.drops?.(time); for (const move of this.movers) move(time)
     const { crossing } = this.track, m = this.deckMaterial
     if (!crossing) return
-    const under = Math.abs(this.track.gap(s, crossing.under) - 2) < 21, to = under ? 0.2 : 1
+    const under = Math.abs(this.track.gap(s, crossing.under) - 2) < 21, to = under ? 0.14 : 1
     m.opacity += (to - m.opacity) * (dt ? 1 - Math.exp(-9 * dt) : 1); if (m.opacity > 0.99) m.opacity = 1
     const see = m.opacity < 1; if (m.transparent !== see) { m.transparent = see; m.depthWrite = !see; m.needsUpdate = true }
   }
@@ -96,16 +99,20 @@ export class World {
       const band = (colour: Parameters<Batch['ribbon']>[0], l: number | ((i: number) => number), r: number | ((i: number) => number), y: number, from = i, to = j) => b.ribbon(colour, this.side(from, to, l, y), this.side(from, to, r, y))
       const out = (k: number) => edge(k) + (up ? 0.5 : isTown ? 3.4 : 4.4)
       if (up) band(0x8d9094, k => -out(k), out, Y.verge)
-      else for (let k = i; k < j; k += 7) band(grass[Math.floor(k / 7) % 2], q => -out(q), out, Y.verge, k, Math.min(j, k + 7))
+      else for (let k = i; k < j; k += 7) for (const s of [-1, 1]) for (const o of [0, 0.5]) { // in narrow strips, because wide ones bulge up through the road where it climbs round a corner
+        const reach = (t: number) => (q: number) => s * (half(q) - 0.3 + (out(q) - half(q) + 0.3) * t), [l, r] = s < 0 ? [o + 0.5, o] : [o, o + 0.5]
+        band(grass[Math.floor(k / 7) % 2], reach(l), reach(r), Y.verge, k, Math.min(j, k + 7))
+      }
       if (!isTown && !up) for (const s of [-1, 1]) { const top = this.side(i, j, k => s * out(k), Y.verge), foot = this.side(i, j, k => s * (out(k) + 1.3), -1.2); b.ribbon(shade(grass[0], 0.86), s < 0 ? foot : top, s < 0 ? top : foot) } // the bank down to the ground
-      band(TAR, k => -half(k) - 0.1, k => half(k) + 0.1, Y.road)
+      for (let o = -1; o < 1; o += 0.5) band(TAR, k => (half(k) + 0.1) * o, k => (half(k) + 0.1) * (o + 0.5), Y.road)
       for (let k = 0; k < 3; k++) { // repairs, laid along the road
         const w = 1 + rand() * 3, o = (rand() - 0.5) * (2 * half(i) - w), l = 2 + Math.floor(rand() * 7), a = i + Math.floor(rand() * Math.max(1, j - i - l))
         band(shade(TAR, 0.88 + rand() * 0.22), o - w / 2, o + w / 2, Y.road + 0.002 + k * 0.001, a, Math.min(j, a + l))
       }
-      if (def.light === 'rain') for (let k = 0; k < 2; k++) { // standing water
-        const o = (rand() - 0.5) * half(i) * 1.5, l = 4 + Math.floor(rand() * 6), a = i + Math.floor(rand() * Math.max(1, j - i - l)), w = 0.5 + rand() * 1.4, e = Math.min(j, a + l)
-        if (e > a + 2) for (const [m, tint] of [[1, 0x59667a], [0.62, 0x7f90a6]]) { const bulge = (q: number) => w * m * Math.sqrt(Math.max(0, 1 - ((q - (a + e) / 2) / ((e - a) / 2)) ** 2)); band(tint, q => o - bulge(q), q => o + bulge(q), Y.road + 0.007 + (1 - m) * 0.004, a, e) }
+      if (def.light === 'rain' && rand() < 0.8) { // standing water, mostly towards the edges
+        const long = 1.8 + rand() * 3, wide = 0.7 + rand() * 0.9, o = (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.75) * (half(i) - wide * 1.3 - 0.7), s = (i + rand() * (j - i)) * step
+        const spot = (u: number, v: number, up: number): Point => { const p = track.beside(s + u, o + v); return [p.x, p.y + Y.road + 0.014 + up, p.z] }
+        puddle(b, rand, long, wide, spot); for (let k = 0; k < 5; k++) { const a = rand() * 6.3, r = rand() * 0.65; this.pond.push(spot(Math.sin(a) * r * long, Math.cos(a) * r * wide, 0.012)) }
       }
       const rubber = (o: number, w: number) => band(shade(TAR, 0.7), k => line.offset[k] + o - w, k => line.offset[k] + o + w, Y.road + 0.012) // on the racing line, which shows the way round
       rubber(-0.84, 0.3); rubber(0.84, 0.3)
@@ -120,8 +127,8 @@ export class World {
       for (let k = 0; k < long; k += 3) {
         if (aloft(from + k) || aloft(from + k + 3)) continue
         const g = ground.at(points[(from + k) % n].x, points[(from + k) % n].z), taper = (q: number) => Math.min(1, Math.min(q, long - q) / 9); g.offset = undefined
-        const inner = this.side(from + k, from + k + 3, q => s * (half(q) + KERB + 0.3), Y.verge + 0.006), t = [taper(k), taper(k + 1), taper(k + 2), taper(k + 3)], deep = Math.max(0, def.verge - KERB - 0.4)
-        const outer = this.side(from + k, from + k + 3, q => s * (half(q) + KERB + 0.3 + deep), Y.verge + 0.006).map((p, m): Point => [inner[m][0] + (p[0] - inner[m][0]) * t[m], p[1], inner[m][2] + (p[2] - inner[m][2]) * t[m]])
+        const inner = this.side(from + k, from + k + 3, q => s * (half(q) + KERB + 0.3), Y.verge + 0.014), t = [taper(k), taper(k + 1), taper(k + 2), taper(k + 3)], deep = Math.max(0, def.verge - KERB - 0.4)
+        const outer = this.side(from + k, from + k + 3, q => s * (half(q) + KERB + 0.3 + deep), Y.verge + 0.014).map((p, m): Point => [inner[m][0] + (p[0] - inner[m][0]) * t[m], p[1], inner[m][2] + (p[2] - inner[m][2]) * t[m]])
         const [l, r] = s < 0 ? [outer, inner] : [inner, outer]
         g.ribbon(trap ? shade(trap, 0.95 + rand() * 0.09) : [RED, WHITE, BLUE, WHITE][Math.floor(k / 3) % 4], l, r)
       }
@@ -164,16 +171,17 @@ export class World {
         const p = track.beside(s, -b.side * (track.edgeAt(s) + 1.05)), t = solid.at(p.x, p.z, p.y), c = rand() < 0.3 ? WHITE : 0x2b2c33
         if (track.distance(p.x, p.z) > track.edgeAt(s) + 0.5) t.cylinder(c, 0.5, 0.85, {}, 9).cylinder(0x17181c, 0.26, 0.03, { y: 0.85 }, 8)
       }
-      const v = fastest(grip, far[q]), from = Math.min(CAR.top * 0.95, 26 + track.lap(b.from - (track.bends[(q + track.bends.length - 1) % track.bends.length].to)) * 0.16), need = (from ** 2 - v ** 2) / (2 * CAR.braking)
+      const v = fastest(grip, far[q]), run = track.lap(b.from - (track.bends[(q + track.bends.length - 1) % track.bends.length].to)), from = Math.min(CAR.top * 0.95, 26 + run * 0.16), need = (from ** 2 - v ** 2) / (2 * CAR.braking)
       if (need < 7) continue
       for (const k of [1, 2, 3]) {
         const s = b.from - need - 2 - (k - 1) * 12
-        if (track.aloft(s)) continue
+        if (track.aloft(s) || (k > 1 && b.from - s > run + 4)) continue // or it would stand among the last corner's
+        this.marks.push(track.lap(s))
         for (const side of [-1, 1]) {
           const p = track.beside(s, side * (track.edgeAt(s) + 0.9)), h = solid.put(p, p.yaw)
           if (track.distance(p.x, p.z) < track.edgeAt(s) + 0.5) continue
-          h.box(IRON, 0.12, 1.2, 0.12, { x: -0.5 }).box(IRON, 0.12, 1.2, 0.12, { x: 0.5 }).box(0xffffff, 1.7, 1.9, 0.1, { y: 1.1, rx: -0.5 })
-          for (let i = 0; i < k; i++) h.box(RED, 1.35, 0.3, 0.06, { y: 1.5 + i * 0.46, z: -0.32 + i * 0.25 - 0.08, rx: -0.5, rz: 0.32 })
+          h.box(IRON, 0.12, 1.2, 0.12, { x: -0.5 }).box(IRON, 0.12, 1.2, 0.12, { x: 0.5 }).box(0xffffff, 1.9, 2.1, 0.1, { y: 1, rx: 0.85 }) // leaning back, to be read from above
+          for (let i = 0; i < k; i++) { const u = 0.45 + i * 0.55; h.box(RED, 1.6, 0.32, 0.06, { y: 1 + u * 0.66 + 0.06, z: u * 0.75 - 0.05, rx: 0.85 }) }
           for (let i = 0; i < k; i++) { const m = track.beside(s + i * 1.1, side * (track.halfAt(s) - 1.15)), g = this.kit.ground.put(m, m.yaw); g.quad(YELLOW, 1.4, 0.5, 0, 0, Y.mark + 0.014) }
         }
       }
@@ -214,7 +222,7 @@ export class World {
       const lamp = (k + (side > 0 ? 1 : 0)) % (isTown ? 2 : 4) === 0, tight = track.halfAt(s) < def.half - 0.1, p = track.beside(s, side * (track.edgeAt(s) + (lamp ? 1.5 : 2.3)))
       if (!free(p.x, p.z) || tight || track.aloft(s) || kit.taken.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 0.6)) continue
       if (lamp) {
-        const turn = p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.PI, long = isTown ? 1.7 : 3, b = solid.put(p, turn) // the arm reaches over the road
+        const turn = p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), long = isTown ? 1.7 : 3, b = solid.put(p, turn) // the arm reaches over the road
         b.cylinder(IRON, 0.22, 0.5, {}, 7).cylinder(STEEL, 0.11, 5.1, { y: 0.4 }, 6, 0.08).box(STEEL, 0.1, 0.1, long, { y: 5.4, z: -long / 2 + 0.1 }).taper(IRON, 0.56, 0.22, 0.95, 0.36, 0.7, { y: 5.42, z: 0.1 - long })
         kit.glass.put(p, turn).box(0xf0ead6, 0.46, 0.08, 0.8, { y: 5.34, z: 0.1 - long }); lamps.push(track.beside(s, side * (track.edgeAt(s) - (isTown ? 0.6 : 3))))
       } else if (isTown && rand() < 0.62 && !(this.truck && Math.hypot(this.truck.x - p.x, this.truck.z - p.z) < 7)) tree(kit, p.x, p.z, 1.15 + rand() * 0.45, 0x6f9a6a)
@@ -250,13 +258,21 @@ export class World {
     if (isTown) { row(-34, 26, -1, 1.15); row(-34, 26, 1, 1.15) }
     for (const b of track.bends) { const mid = (b.from + b.to) / 2; row(mid - 14, b.to - 13, -b.side, 1.3); row(mid - 4, mid + 4, b.side, 1.5) }
   }
+  /** Rings where the rain lands in the puddles. */
+  private ripples(rand: () => number) {
+    if (!this.pond.length) return
+    const m = new Matrix4(), rings = new InstancedMesh(new RingGeometry(0.82, 1, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xbfd4e4, transparent: true, opacity: 0.4, depthWrite: false }), this.pond.length), beat = this.pond.map(() => [rand(), 0.9 + rand() * 0.8])
+    rings.frustumCulled = false; this.root.add(rings)
+    this.drops = time => { this.pond.forEach(([x, y, z], i) => { const r = 0.05 + (time * beat[i][1] + beat[i][0]) % 1 * 0.4; rings.setMatrixAt(i, m.makeScale(r, 1, r).setPosition(x, y, z)) }); rings.instanceMatrix.needsUpdate = true }
+    this.drops(0)
+  }
   /** Lettering on the road, once the font has loaded. */
   private lettering() {
     const { track } = this, texts = ['OPEN WHEELS', 'LATER', 'MIND THE GAP', 'LATER STILL', 'BRAKE LATE', 'NOT NEVER']
     void document.fonts.load('italic 900 100px Barlow').then(() => {
       let k = 0
       for (let s = 24; s < track.length - 50; s += 9) {
-        if ([-12, 0, 12].some(o => track.at(s + o).curve || track.aloft(s + o)) || Math.abs(track.at(s - 5).slope - track.at(s + 5).slope) > 0.01) continue
+        if ([-12, 0, 12].some(o => track.at(s + o).curve || track.aloft(s + o)) || this.marks.some(m => Math.abs(m + 1 - s) < 6) || Math.abs(track.at(s - 5).slope - track.at(s + 5).slope) > 0.01) continue
         const p = track.beside(s, 0), t = texts[k++ % texts.length], m = words(t, '#e4dfd2', Math.min(track.halfAt(s) * 1.6, t.length * 1.6), p.x, p.z, p.yaw + Math.PI, p.y + Y.mark + 0.03)
         m.rotation.order = 'YXZ'; m.rotation.x = Math.atan(p.slope)
         this.root.add(m); s += 70
