@@ -26,7 +26,7 @@ export class Chase {
     const pace = Math.min(1.15, Math.max(0, c.v) / CAR.top), ease = (rate: number) => snap ? 1 : 1 - Math.exp(-rate * dt)
     this.yaw = wrap(this.yaw + wrap(c.way + wrap(c.yaw - c.way) * 0.4 - this.yaw) * ease(4.2)) // mostly where it's going, so a skid doesn't swing the picture
     this.away += (Math.max(LOW + (HIGH - LOW) * pace, NARROWEST / (VIEW * this.aspect)) - this.away) * ease(1.6)
-    this.lead += (4 + Math.max(0, c.v) * 0.24 - this.lead) * ease(2.2)
+    this.lead += (4 + Math.max(0, c.v) * 0.15 - this.lead) * ease(2.2)
     const deep = this.away * VIEW, wide = deep * this.aspect, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
     this.reach = Math.hypot(deep * 1.25, wide) / 2 + 8
     const lead = this.lead - deep * this.lower, side = wide * this.aside

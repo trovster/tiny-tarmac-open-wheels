@@ -109,7 +109,7 @@ export class Batch {
   /** A strip between two lines of [x, y, z] points, seen from above: `a` is its left edge and `b` its right. */
   ribbon(colour: Colour, a: Point[], b: Point[]) {
     const pos: number[] = []
-    for (let i = 1; i < a.length; i++) pos.push(...a[i - 1], ...b[i], ...b[i - 1], ...a[i - 1], ...a[i], ...b[i])
+    for (let i = 1; i < a.length; i++) pos.push(...a[i - 1], ...b[i - 1], ...b[i], ...a[i - 1], ...b[i], ...a[i])
     return this.add(solid(pos), colour)
   }
   /** One triangle. */
