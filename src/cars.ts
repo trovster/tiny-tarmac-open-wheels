@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { roundel } from './roundel'
@@ -140,6 +140,10 @@ class Kit {
   onSide(path: [number, number][], wide: number, b = this.trim, colour: Colour = BLACK, lift = 0.009) {
     this.strip(path, wide, (z, y, s) => [s * (this.side(y, z) + lift), y, z], b, colour); return this
   }
+  /** A band right over the body, from low on one side to low on the other. */
+  hoop(z: number, wide: number, b: Batch, colour: Colour, lift = 0.01) {
+    pair(s => b.add(sheet(steps(z - wide / 2, z + wide / 2, Math.ceil(wide / 0.06)).map(z => { const lo = this.low(z), hi = this.shoulder(z), out = this.side(hi, z) + lift; return [...steps(mix(lo, hi, 0.2), hi, 7).map((y): V => [s * (this.side(y, z) + lift), y, z]), ...steps(0, Math.PI / 2, 9).slice(1).map((a): V => [s * out * Math.cos(a), this.top((out - lift) * Math.cos(a), z) + lift * Math.sin(a), z])] })), colour)); return this
+  }
   /** The same on top, through [x, z]. `both` repeats it on the other side. */
   onTop(path: [number, number][], wide: number, b = this.trim, colour: Colour = BLACK, both = true) {
     const lift = b === this.shine ? 0.007 : 0.011 // gaps between panels go over stripes
@@ -221,10 +225,10 @@ const BODIES: Record<Model, (k: Kit) => void> = {
       shoulder: [[-1.3, 0.5], [-0.4, 0.68], [0.3, 0.66], [0.9, 0.6], [1.6, 0.51], [2.3, 0.33]], deck: [[-1.3, 0.6], [-0.4, 0.8], [0.3, 0.76], [0.8, 0.7], [1.6, 0.58], [2.3, 0.39]],
     })
     k.loft(k.paint, BODY, [{ z: -2.05, y: 0.52, w: 0.05, h: 0.14 }, { z: -1.5, y: 0.6, w: 0.13, h: 0.24 }, { z: -0.9, y: 0.76, w: 0.2, h: 0.3 }, { z: -0.52, y: 0.92, w: 0.2, h: 0.25, p: 2.4 }, { z: -0.42, y: 1.02, w: 0.15, h: 0.13, p: 2.4 }]) // the engine cover
-    k.loft(k.trim, BLACK, [{ z: -0.46, y: 1.03, w: 0.115, h: 0.095, p: 2.6 }, { z: -0.41, y: 1.03, w: 0.11, h: 0.09, p: 2.6 }]).plate(k.paint, BODY, 0, 0.035, [[-2.02, 0.6], [-2.0, 0.98], [-1.5, 1.04], [-0.85, 1.12], [-0.8, 0.96], [-1.4, 0.7]]) // the scoop, and a fin
+    k.loft(k.trim, BLACK, [{ z: -0.46, y: 1.03, w: 0.115, h: 0.095, p: 2.6 }, { z: -0.41, y: 1.03, w: 0.11, h: 0.09, p: 2.6 }]).plate(k.paint, BODY, 0, 0.035, [[-2.02, 0.6], [-2.0, 1.04], [-1.5, 1.17], [-0.85, 1.17], [-0.8, 0.96], [-1.4, 0.7]]) // the scoop, and a fin
     k.loft(k.paint, BODY, [{ z: -1.62, x: 0.3, y: 0.34, w: 0.1, h: 0.12 }, { z: -1.1, x: 0.44, y: 0.4, w: 0.24, h: 0.18, p: 2.6 }, { z: -0.4, x: 0.56, y: 0.44, w: 0.27, h: 0.21, p: 3 }, { z: 0.2, x: 0.58, y: 0.48, w: 0.27, h: 0.18, p: 3.4 }, { z: 0.34, x: 0.57, y: 0.48, w: 0.24, h: 0.15, p: 3.4 }], true)
     k.loft(k.trim, BLACK, [{ z: 0.3, x: 0.6, y: 0.49, w: 0.2, h: 0.11, p: 3.4 }, { z: 0.36, x: 0.6, y: 0.49, w: 0.19, h: 0.1, p: 3.4 }], true)
-    for (let i = 0; i < 5; i++) pair(s => k.soft(k.trim, BLACK, 0.2, 0.012, 0.035, { x: s * 0.54, y: 0.625 - i * 0.012, z: -0.5 - i * 0.09, rz: s * -0.12 }, 0.005)) // gills
+    for (let i = 0; i < 5; i++) pair(s => k.soft(k.trim, BLACK, 0.2, 0.012, 0.035, { x: s * 0.54, y: 0.657 - i * 0.009, z: -0.5 - i * 0.09, rx: -0.1 }, 0.005)) // gills
     k.soft(k.trim, CARBON, 1.62, 0.045, 1.9, { y: 0.12, z: -0.5 }, 0.02).soft(k.trim, CARBON, 1.1, 0.045, 0.5, { y: 0.12, z: 0.6 }, 0.02).soft(k.paint, BODY, 0.03, 0.07, 1.5, { x: 0.81, y: 0.17, z: -0.45 }, 0.012).soft(k.paint, BODY, 0.03, 0.07, 1.5, { x: -0.81, y: 0.17, z: -0.45 }, 0.012)
     k.plate(k.trim, CARBON, 0.66, 0.025, [[0.52, 0.14], [0.86, 0.14], [0.8, 0.44], [0.6, 0.5]]).plate(k.paint, BODY, 0.76, 0.025, [[0.42, 0.14], [0.6, 0.14], [0.56, 0.34], [0.42, 0.38]]) // boards beside the cockpit
     // Front wing: four blades, and turned-up ends.
@@ -238,7 +242,7 @@ const BODIES: Record<Model, (k: Kit) => void> = {
     k.crew(-0.02, 0.86, 0.34).pipe(k.shine, 0x3b3c44, [[-0.35, 0.8, -0.42], [-0.37, 0.98, -0.1], [-0.27, 1.05, 0.3], [0, 1.06, 0.52], [0.27, 1.05, 0.3], [0.37, 0.98, -0.1], [0.35, 0.8, -0.42]], 0.042).pipe(k.shine, 0x3b3c44, [[0, 1.06, 0.52], [0, 0.9, 0.62], [0, 0.72, 0.68]], 0.03) // the halo
     k.soft(k.trim, 0x3a3b43, 0.6, 0.12, 0.2, { y: 0.8, z: -0.32 }, 0.05).mirrors(0.52, 0.86, 0.62).rod([0, 0.6, 1.4], [0, 0.78, 1.42], 0.012, k.trim, BLACK).ball(k.tail, WHITE, 0.0001)
     k.onTop([[0.09, 0.78], [0.05, 2.28]], 0.05, k.shine, WHITE).onSide([[-0.2, 0.5], [0.8, 0.46], [2.2, 0.32]], 0.05, k.shine, WHITE)
-    k.arms(1.62, 0.2, 0.42, 0.72, CARBON, 0.3, 0.5).arms(-1.56, 0.16, 0.42, 0.66, CARBON, 0.26, 0.48).number([1.12, 0.18], [-1.36, 0.93, 0.15, 0.018])
+    k.arms(1.62, 0.2, 0.42, 0.72, CARBON, 0.3, 0.5).arms(-1.56, 0.16, 0.42, 0.66, CARBON, 0.26, 0.48).number([1.12, 0.18], [-1.6, 0.985, 0.14, 0.018])
   },
   /** A cigar with an engine at the front, from when drivers wore ties. */
   monty(k) {
@@ -249,21 +253,21 @@ const BODIES: Record<Model, (k: Kit) => void> = {
     })
     k.crew(-0.55, 1.05, -0.2, true)
     const pane = (t: number) => steps(-0.42, 0.42, 12).map((x): V => [x, mix(k.top(x, 0.02) - 0.02, 1.2 - x * x * 0.5, t), mix(0.12, -0.04, t) - x * x * 1.1]), rows = [0, 0.5, 1].map(pane), rim = rows[2]
-    k.glass.add(sheet(rows), SMOKE).add(sheet(rows.map(r => r.map(([x, y, z]): V => [x, y - 0.001, z - 0.004]).reverse())), SMOKE); for (let i = 1; i < rim.length; i++) k.rod(rim[i - 1], rim[i], 0.013)
+    k.glass.add(sheet(rows), SMOKE); for (let i = 1; i < rim.length; i++) k.rod(rim[i - 1], rim[i], 0.013)
     k.soft(k.trim, LEATHER, 0.4, 0.26, 0.12, { y: 0.98, z: -0.86, rx: -0.2 }, 0.05) // the headrest
     // The grille, in a chrome ring.
     k.trim.add(new SphereGeometry(0.2, 20, 12), BLACK, { y: 0.48, z: 2.29, sx: 1.05, sy: 0.72, sz: 0.62 }); k.ring(k.shine, CHROME, 0.2, 0.022, { y: 0.48, z: 2.36, sx: 1.05, sy: 0.74 }); for (let i = -3; i <= 3; i++) k.rod([i * 0.05, 0.48 - 0.13 * Math.sqrt(1 - (i / 4.2) ** 2), 2.4], [i * 0.05, 0.48 + 0.13 * Math.sqrt(1 - (i / 4.2) ** 2), 2.4], 0.009)
-    k.onSide([[1.86, 0.36], [1.86, 0.56]], 0.24, k.shine, CREAM).onTop([[0, 1.86], [0.4, 1.86]], 0.24, k.shine, CREAM) // a band round the nose
+    k.hoop(1.86, 0.24, k.shine, CREAM) // a band round the nose
     k.onTop([[0.26, 0.16], [0.24, 1.66]], 0.014).onTop([[0.3, 0.2], [0, 0.2]], 0.014).onSide([[0.18, 0.62], [1.68, 0.56]], 0.014)
-    for (const z of [0.42, 1.34]) { k.onTop([[0, z], [0.4, z]], 0.055, k.trim, LEATHER).onSide([[z, 0.4], [z, k.top(0.42, z)]], 0.055, k.trim, LEATHER); pair(s => k.soft(k.shine, CHROME, 0.03, 0.09, 0.08, { x: s * (k.side(0.52, z) + 0.02), y: 0.52, z }, 0.01)) }
+    for (const z of [0.42, 1.34]) { k.hoop(z, 0.055, k.trim, LEATHER); pair(s => k.soft(k.shine, CHROME, 0.03, 0.09, 0.08, { x: s * (k.side(0.52, z) + 0.02), y: 0.52, z }, 0.01)) }
     for (let i = 0; i < 9; i++) k.onSide([[0.56 + i * 0.075, 0.62], [0.54 + i * 0.075, 0.72]], 0.026) // louvres
-    pair(s => { for (let i = 0; i < 7; i++) k.soft(k.trim, BLACK, 0.13, 0.014, 0.03, { x: s * 0.13, y: k.top(0.13, 0.56 + i * 0.1) + 0.008, z: 0.56 + i * 0.1 }, 0.006) })
+    pair(s => { for (let i = 0; i < 5; i++) k.soft(k.trim, BLACK, 0.13, 0.014, 0.03, { x: s * 0.13, y: k.top(0.13, 0.52 + i * 0.08) + 0.008, z: 0.52 + i * 0.08 }, 0.006) })
     // Four pipes into one, all the way down the left.
     for (let i = 0; i < 4; i++) k.pipe(k.shine, 0xb9a890, [[-0.42, 0.56, 1.24 - i * 0.24], [-0.55, 0.54, 1.18 - i * 0.24], [-0.6, 0.45, 1.02 - i * 0.24]], 0.036)
     k.pipe(k.shine, CHROME, [[-0.6, 0.44, 1.06], [-0.62, 0.42, 0], [-0.62, 0.42, -1.2], [-0.62, 0.42, -2.08]], 0.055); k.trim.add(new CylinderGeometry(0.045, 0.045, 0.02, 12), BLACK, { x: -0.62, y: 0.42, z: -2.1, rx: Math.PI / 2 })
     for (const z of [-0.9, 0.1]) k.rod([-0.62, 0.42, z], [-0.44, 0.5, z], 0.018, k.trim, BLACK)
     k.shine.add(new CylinderGeometry(0.085, 0.09, 0.05, 20), CHROME, { y: k.top(0, -1.5) + 0.01, z: -1.5, rx: -0.25 }).add(new CylinderGeometry(0.02, 0.02, 0.2, 8), CHROME, { y: k.top(0, -1.5) + 0.04, z: -1.5, rz: Math.PI / 2 })
-    k.mirrors(0.06, 1.0, 0.56, CHROME).lamp(k.tail, 0.1, 0.56, -2.2, 0.035, -1).number([-1.82, 0.0001], [-1.24, 0.6, 0.22]).number([1.12, 0.2], [0, 0, 0.00001])
+    k.mirrors(0.06, 1.0, 0.56, CHROME).lamp(k.tail, 0.1, 0.56, -2.2, 0.035, -1).number([1.1, 0.19], [-0.6, 0.6, 0.17])
     pair(s => { for (const [z, y] of [[1.5, 0.43], [-1.45, 0.45]]) for (let i = 0; i < 3; i++) k.soft(k.trim, 0x3a3b43, 0.05, 0.025, 1 - i * 0.24, { x: s * 0.6, y: y - 0.12 - i * 0.026, z }, 0.008) }) // leaf springs
     k.rod([-0.9, 0.45, -1.45], [0.9, 0.45, -1.45], 0.05, k.trim, DARK); k.arms(1.5, 0.36, 0.43, 0.84, STEEL, 0.3, 0.52).arms(-1.45, 0.36, 0.45, 0.82, STEEL, 0.32, 0.54)
   },
@@ -275,12 +279,12 @@ const BODIES: Record<Model, (k: Kit) => void> = {
       shoulder: [[-0.86, 0.66], [-0.3, 0.7], [0.4, 0.62], [1.2, 0.44], [2, 0.24]], deck: [[-0.86, 0.72], [-0.4, 0.78], [0.4, 0.74], [1.2, 0.5], [2, 0.28]],
     })
     // The nose is a shovel, right across the front.
-    k.blade(k.paint, BODY, 0.98, 0.66, 0.24, 2.14, -0.16, { thick: 0.2, sweep: 0.1 }).blade(k.shine, CREAM, 0.94, 0.16, 0.37, 1.8, -0.5, { from: 0.36 }).plate(k.paint, BODY, 0.98, 0.04, [[2.44, 0.1], [1.66, 0.1], [1.64, 0.46], [1.86, 0.48]])
+    k.blade(k.paint, BODY, 0.98, 0.66, 0.24, 2.14, -0.16, { thick: 0.2, sweep: 0.1 }).blade(k.shine, CREAM, 0.94, 0.16, 0.37, 1.8, -0.5, { from: 0.3 }).plate(k.paint, BODY, 0.98, 0.04, [[2.44, 0.1], [1.66, 0.1], [1.64, 0.46], [1.86, 0.48]])
     k.loft(k.paint, BODY, [{ z: -1.12, x: 0.68, y: 0.38, w: 0.12, h: 0.18, p: 5 }, { z: -0.7, x: 0.68, y: 0.4, w: 0.2, h: 0.24, p: 6 }, { z: 0.36, x: 0.68, y: 0.36, w: 0.2, h: 0.2, p: 6 }, { z: 0.62, x: 0.66, y: 0.32, w: 0.16, h: 0.15, p: 6 }], true)
     pair(s => { k.soft(k.trim, BLACK, 0.3, 0.26, 0.05, { x: s * 0.68, y: 0.35, z: 0.625 }, 0.02); for (let i = 0; i < 6; i++) k.soft(k.trim, BLACK, 0.3, 0.02, 0.06, { x: s * 0.68, y: 0.64, z: -0.62 + i * 0.12, rx: 0.3 }, 0.008); for (let i = -2; i <= 2; i++) k.soft(k.shine, STEEL, 0.012, 0.24, 0.03, { x: s * 0.68 + i * 0.05, y: 0.35, z: 0.645 }, 0.004) })
     // The scoop: as tall as the rules forgot to stop it being.
     k.loft(k.paint, BODY, [{ z: -1.36, y: 0.98, w: 0.12, h: 0.12, p: 3 }, { z: -1.0, y: 1.12, w: 0.2, h: 0.3, p: 3 }, { z: -0.66, y: 1.2, w: 0.2, h: 0.34, p: 3.4 }, { z: -0.44, y: 1.42, w: 0.19, h: 0.13, p: 3.4 }]).loft(k.trim, BLACK, [{ z: -0.46, y: 1.42, w: 0.155, h: 0.095, p: 3.4 }, { z: -0.43, y: 1.42, w: 0.15, h: 0.09, p: 3.4 }])
-    pair(s => { k.soft(k.shine, CREAM, 0.012, 0.1, 0.62, { x: s * 0.202, y: 1.16, z: -0.84, rx: 0.12 }, 0.005).soft(k.trim, 0x7a3f22, 0.012, 0.07, 0.62, { x: s * 0.202, y: 1.05, z: -0.84, rx: 0.12 }, 0.005) })
+    for (const [b, c, y, h] of [[k.shine, CREAM, 0, 0.05], [k.trim, 0x7a3f22, -0.1, 0.035]] as const) k.loft(b, c, [{ z: -1.2, y: 1.1 + y, w: 0.174, h, p: 9 }, { z: -1, y: 1.15 + y, w: 0.206, h, p: 9 }, { z: -0.6, y: 1.2 + y, w: 0.206, h, p: 9 }]) // stripes, right through it
     // The engine, all of it.
     k.soft(k.trim, 0x6e737b, 0.42, 0.36, 0.86, { y: 0.44, z: -1.24 }, 0.04).soft(k.trim, 0x3a3b43, 0.3, 0.3, 0.7, { y: 0.42, z: -1.86 }, 0.05)
     pair(s => { k.soft(k.shine, 0x9aa0a8, 0.2, 0.16, 0.78, { x: s * 0.24, y: 0.66, z: -1.2, rz: s * -0.5 }, 0.04); for (let i = 0; i < 4; i++) { const z = -0.94 - i * 0.18; k.shine.add(new CylinderGeometry(0.056, 0.034, 0.16, 12), CHROME, { x: s * 0.1, y: 0.82, z }); k.pipe(k.shine, 0xb59a7c, [[s * 0.32, 0.6, z], [s * 0.46, 0.54, z - 0.1], [s * 0.36, 0.46, -1.86]], 0.03) } k.pipe(k.shine, 0xa88f74, [[s * 0.36, 0.46, -1.8], [s * 0.26, 0.5, -2.0], [s * 0.2, 0.5, -2.24]], 0.062); k.trim.add(new CylinderGeometry(0.05, 0.05, 0.02, 12), BLACK, { x: s * 0.2, y: 0.5, z: -2.245, rx: Math.PI / 2 }) })
@@ -289,8 +293,8 @@ const BODIES: Record<Model, (k: Kit) => void> = {
     k.soft(k.tail, WHITE, 0.16, 0.1, 0.05, { y: 0.62, z: -2.2 }, 0.02).soft(k.trim, DARK, 0.24, 0.05, 0.4, { y: 0.55, z: -2.04 }, 0.01)
     k.crew(-0.1, 0.94, 0.28).mirrors(0.42, 0.88, 0.6)
     const pane = (t: number) => steps(-0.4, 0.4, 10).map((x): V => [x, mix(k.top(x, 0.44) - 0.02, 0.95 - x * x * 0.5, t), mix(0.6, 0.36, t) - x * x * 0.9]), rows = [0, 0.5, 1].map(pane)
-    k.glass.add(sheet(rows), SMOKE).add(sheet(rows.map(r => r.map(([x, y, z]): V => [x, y - 0.001, z - 0.004]).reverse())), SMOKE)
-    k.onTop([[0.2, 0.72], [0.17, 1.98]], 0.09, k.shine, CREAM).onTop([[0.3, 0.72], [0.25, 1.98]], 0.06, k.trim, 0x7a3f22).onSide([[-0.8, 0.56], [0.9, 0.44]], 0.07, k.shine, CREAM).onSide([[-0.8, 0.47], [0.9, 0.36]], 0.045, k.trim, 0x7a3f22)
+    k.glass.add(sheet(rows), SMOKE)
+    k.onTop([[0.2, 0.72], [0.17, 1.98]], 0.09, k.shine, CREAM).onTop([[0.3, 0.72], [0.25, 1.98]], 0.06, k.trim, 0x7a3f22).onSide([[0.5, 0.48], [1.2, 0.36], [1.94, 0.225]], 0.05, k.shine, CREAM).onSide([[0.5, 0.42], [1.2, 0.3], [1.7, 0.215]], 0.035, k.trim, 0x7a3f22)
     pair(s => { for (let i = 0; i < 6; i++) k.ball(k.shine, STEEL, 0.012, { x: s * 0.42, y: k.top(0.42, 0.3 + i * 0.14) + 0.004, z: 0.3 + i * 0.14 }) }) // rivets
     k.arms(1.5, 0.3, 0.34, 0.68, STEEL, 0.2, 0.36).arms(-1.5, 0.22, 0.44, 0.62, STEEL, 0.26, 0.54).number([1.02, 0.2], [-0.16, 0.42, 0.2, 0.885])
   },
@@ -305,13 +309,13 @@ const BODIES: Record<Model, (k: Kit) => void> = {
     pair(s => { k.soft(k.trim, BLACK, 0.4, 0.29, 0.05, { x: s * 0.61, y: 0.36, z: 0.5 }, 0.03); for (let i = 0; i < 3; i++) k.soft(k.paint, BODY, 0.38, 0.025, 0.07, { x: s * 0.61, y: 0.28 + i * 0.08, z: 0.51 }, 0.01); for (let i = 0; i < 7; i++) k.soft(k.trim, BLACK, 0.34, 0.012, 0.04, { x: s * 0.6, y: 0.562, z: -0.3 - i * 0.09 }, 0.005); k.soft(k.trim, BLACK, 0.18, 0.1, 0.2, { x: s * 0.46, y: 0.62, z: -0.86, rx: 0.2 }, 0.04) })
     k.soft(k.trim, CARBON, 1.72, 0.04, 2.2, { y: 0.14, z: -0.6 }, 0.018).onTop([[0.24, -1.46], [0.26, -0.7]], 0.014)
     k.pipe(k.shine, STEEL, [[-0.17, 0.78, -0.56], [-0.15, 1.1, -0.54], [0, 1.16, -0.54], [0.15, 1.1, -0.54], [0.17, 0.78, -0.56]], 0.032).crew(-0.16, 0.86, 0.24).soft(k.trim, 0x3a3b43, 0.34, 0.16, 0.1, { y: 0.86, z: -0.44 }, 0.04) // the hoop
-    k.blade(k.paint, BODY, 0.98, 0.42, 0.2, 2.3, -0.08, { from: 0.1 }).blade(k.shine, WHITE, 0.98, 0.17, 0.29, 2.04, -0.42, { from: 0.17 }).plate(k.paint, BODY, 0.985, 0.04, [[2.56, 0.1], [1.92, 0.1], [1.92, 0.42], [2.5, 0.34]])
-    k.blade(k.paint, BODY, 0.8, 0.5, 1.02, -2.12, -0.2, { thick: 0.16 }).blade(k.paint, BODY, 0.8, 0.26, 1.18, -2.42, -0.58).blade(k.shine, WHITE, 0.8, 0.15, 1.33, -2.54, -0.95).blade(k.trim, CARBON, 0.8, 0.24, 0.6, -2.2, -0.3).plate(k.paint, BODY, 0.815, 0.045, [[-1.8, 1.16], [-1.84, 0.5], [-2.54, 0.5], [-2.62, 1.44], [-2.3, 1.44]]).plate(k.trim, CARBON, 0.07, 0.03, [[-1.84, 0.4], [-2.12, 0.4], [-2.26, 1.02], [-2.06, 1.02]])
+    k.blade(k.paint, BODY, 0.98, 0.42, 0.18, 2.3, -0.08).blade(k.shine, WHITE, 0.98, 0.17, 0.29, 2.04, -0.42, { from: 0.12 }).plate(k.paint, BODY, 0.985, 0.04, [[2.56, 0.1], [1.92, 0.1], [1.92, 0.42], [2.5, 0.34]])
+    k.blade(k.paint, BODY, 0.8, 0.5, 1.02, -2.12, -0.2, { thick: 0.16 }).blade(k.paint, BODY, 0.8, 0.26, 1.18, -2.42, -0.58).blade(k.shine, WHITE, 0.8, 0.15, 1.33, -2.54, -0.95).blade(k.trim, CARBON, 0.8, 0.24, 0.6, -2.2, -0.3).plate(k.paint, BODY, 0.815, 0.045, [[-1.8, 1.16], [-1.84, 0.5], [-2.54, 0.5], [-2.62, 1.44], [-2.3, 1.44]]).plate(k.trim, CARBON, 0.07, 0.03, [[-1.84, 0.4], [-2.12, 0.4], [-2.26, 0.975], [-2.06, 1.0]])
     pair(s => k.soft(k.shine, WHITE, 0.012, 0.1, 0.62, { x: s * 0.842, y: 1.3, z: -2.26, rx: 0.04 }, 0.005))
     k.soft(k.trim, 0x5b6068, 0.34, 0.28, 0.6, { y: 0.4, z: -1.8 }, 0.05).soft(k.trim, CARBON, 1.1, 0.03, 0.5, { y: 0.24, z: -1.98, rx: 0.34 }, 0.01); for (let i = -2; i <= 2; i++) k.soft(k.trim, BLACK, 0.02, 0.2, 0.44, { x: i * 0.24, y: 0.2, z: -1.98, rx: 0.3 }, 0.008)
     pair(s => { k.shine.add(new TorusGeometry(0.1, 0.055, 10, 20), 0x9a8672, { x: s * 0.3, y: 0.46, z: -1.72, ry: Math.PI / 2 }).add(new CylinderGeometry(0.08, 0.07, 0.42, 14, 1, true), 0x8f7a68, { x: s * 0.24, y: 0.38, z: -2.0, rx: Math.PI / 2 }); k.trim.add(new CylinderGeometry(0.066, 0.066, 0.02, 14), BLACK, { x: s * 0.24, y: 0.38, z: -2.19, rx: Math.PI / 2 }) }); k.soft(k.tail, WHITE, 0.18, 0.1, 0.04, { y: 0.5, z: -2.13 }, 0.02)
     const pane = (t: number) => steps(-0.34, 0.34, 10).map((x): V => [x, mix(k.top(x, 0.4) - 0.02, 0.84 - x * x * 0.6, t), mix(0.56, 0.32, t) - x * x * 1.2]), rows = [0, 0.5, 1].map(pane)
-    k.glass.add(sheet(rows), SMOKE).add(sheet(rows.map(r => r.map(([x, y, z]): V => [x, y - 0.001, z - 0.004]).reverse())), SMOKE)
+    k.glass.add(sheet(rows), SMOKE)
     k.mirrors(0.4, 0.78, 0.58).onTop([[0, 0.72], [0, 2.24]], 0.12, k.shine, WHITE, false).onSide([[-1.4, 0.3], [0.5, 0.32], [2.2, 0.26]], 0.05, k.shine, WHITE).onTop([[0.24, 0.62], [0.12, 1.9]], 0.014)
     pair(s => k.soft(k.shine, WHITE, 0.012, 0.07, 1.4, { x: s * 0.868, y: 0.24, z: -0.4 }, 0.005))
     k.arms(1.56, 0.2, 0.38, 0.7, DARK, 0.22, 0.42).arms(-1.52, 0.2, 0.42, 0.62, DARK, 0.26, 0.5).number([0.96, 0.2], [-0.3, 0.42, 0.165, 0.865])
@@ -360,7 +364,7 @@ function flames([x, y, z, r]: Stance['exhaust']) {
   return b.geometry()
 }
 
-const trim = flat(), shine = new MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 70 }), glass = new MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 110, transparent: true, opacity: 0.66, depthWrite: false })
+const trim = flat(), shine = new MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 70 }), glass = new MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 110, transparent: true, opacity: 0.66, depthWrite: false, side: DoubleSide })
 const lamps = new MeshBasicMaterial({ color: 0xfff2cf }), fire = new MeshBasicMaterial({ vertexColors: true }), lift = new Color(0xffffff)
 /** Cars are lifted and warmed at night, so that they still stand out. Goes for every car made after it. */
 export const vehicleMood = (glow: number) => { lift.setRGB(1 + glow * 2, 1 + glow * 1.5, 1 + glow * 0.8); for (const m of [trim, shine, glass]) m.color.copy(lift) }
